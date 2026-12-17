@@ -1,3 +1,5 @@
+# 将周报组件插入 DSH 配置。id 标识组件实例，name 指向要加载的 npm 包。
+# 自动评审和 Git 约束的入口由 scripts/pack.js 在打包时分别生成。
 - insert:
     - id: engineering-weekly
       name: dsh-plugin-engineering-weekly

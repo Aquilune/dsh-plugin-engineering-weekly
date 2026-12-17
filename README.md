@@ -2,7 +2,17 @@
 
 独立的 DeepSeek Harness（DSH）插件。按工单整理新增功能、修复和测试相关提交，结合上周计划与本周记录核对验收进度，生成周报草稿和组会待讨论事项。
 
-## 0.3.0 快速体验
+## 0.4.0 快速体验
+
+运行 `npm.cmd run demo:mixed`，打开 `output/mixed-demo.md`。示例把 Python 分词服务、Java 客户端、TypeScript 和 Rust 放在同一仓库。首周实验每秒处理 80 条，未达到 90 条的目标。次周在相同条件下达到每秒 100 条。可以从周报追到测量文件，再用 `engineering_weekly_evidence` 查询归档。
+
+直接试一个自己的项目时，可以发送下面这段话，按需替换日期。
+
+> 调用 engineering_weekly_report，按当前 Git 仓库绝对路径预览 2026-12-07 至 2026-12-13 的周报，使用 memory_mode=preview。拆开同一次提交中的不同工作，按语言列出变更、影响模块和复测候选。列出每轮实验的批次、范围与依据。缺少被测版本时明确说明。
+
+插件内置十种语言的函数分析，其他文件也保留在 Git 变更列表。依赖推断覆盖 JS/TS、Python 和 Go。规则、示例和接入新语言的方法见[多语言与实验接入](docs/EXTENDING.md)。
+
+## 任务记忆与跨周演示
 
 运行 `npm.cmd run demo:history`，打开 `output/history-demo.md`。示例用四周合成订单项目展示：普通订单刚好 99 元的边界错误 → 调整后仍失败 → 等待确认 → 复测通过。第四周仅修改 ShippingService.ts，报告定位 isFreeShipping、直接依赖 NormalOrder.ts 和间接依赖 MemberOrder.ts。没有同期关联测试变更时提示人工核对。
 
@@ -61,7 +71,7 @@ AI修改 ShippingService.ts：DSH 协助补充边界判断
 验收受阻 P3/load：测试库连不上，未运行并发测试。
 ```
 
-为计划声明验收项后，只有各项都有明确的通过记录，且没有明确的未完成状态，才标为完成。没有证据的事项标为待验证，互相矛盾的记录列为证据冲突。同一个工单的多个计划使用相同验收编号时，改用 `P1` 等计划编号明确归属。未结项和验收标准带入下周，本周验收结果保留在当前周报供追溯。测试结果来自用户提交的证据。
+为计划声明验收项后，只有各项都有明确的通过记录，且没有明确的未完成状态，才标为完成。没有证据的事项标为待验证，互相矛盾的记录列为证据冲突。同一个工单的多个计划使用相同验收编号时，改用 `P1` 等计划编号明确归属。也可在笔记中写 `绑定实验 P1/load：tokenize@r2`，把一轮实验用于指定验收项。未结项和验收标准带入下周，本周验收结果保留在当前周报供追溯。
 
 可以运行 `npm.cmd run demo`，生成一套演示 Git 记录、周报预览和可在 DSH 发送的试用消息。演示输入见 [验收计划](examples/acceptance-plan.md) 和 [验收记录](examples/acceptance-notes.md)。
 
@@ -72,7 +82,7 @@ AI修改 ShippingService.ts：DSH 协助补充边界判断
 - 一次汇报一个 Git 工作区。默认检查当前 `HEAD` 可达的非合并提交，按 Git 提交者时间和北京时间取 1 至 7 天，包含起止日期。可用 `git_ref` 指定本地分支、标签或提交。
 - 按提交标题分类，识别 `feat:`、`fix:` 等常见约定和部分中文前缀。未识别项保留在「其他提交」。相同标题在草稿里合并展示并保留提交号。代码变更不等于已上线，测试提交也不代表测试已通过。
 - 从提交标题、`Refs:`、`Fixes:` 和 `Closes:` 等指定 Git 尾注提取工单号。单独列出涉及多个工单的提交，保留用于核对的提交号。
-- 工具读取本地 Git 历史、变更和 JS/TS 源码，以及指定的 UTF-8 Markdown/TXT 文件，不执行项目的测试或构建。DSH 将报告中的提交标题、文件名、函数名、历史摘要、计划和笔记提供给对话模型。未提交的工作可添加到笔记。近四周汇总只覆盖已有报告。静态依赖线索不等于运行时影响，测试提示不是覆盖率。
+- 工具读取本地 Git 历史、变更源码、指定的周报与实验材料，不执行项目的测试或构建。DSH 将报告中的提交标题、文件名、函数名、实验摘要、历史摘要、计划和笔记提供给对话模型。未提交的工作可添加到笔记。近四周汇总只覆盖已有报告。静态依赖线索不等于运行时影响，测试提示不是覆盖率。
 
 ## 安装与验证
 
@@ -83,7 +93,7 @@ npm.cmd ci --ignore-scripts
 npm.cmd test
 New-Item -ItemType Directory -Force release | Out-Null
 npm.cmd run pack:release
-$weeklyArchive = (Resolve-Path -LiteralPath '.\release\dsh-plugin-engineering-weekly-0.3.0.tgz').Path
+$weeklyArchive = (Resolve-Path -LiteralPath '.\release\dsh-plugin-engineering-weekly-0.4.0.tgz').Path
 dsh plugin --profile desktop add $weeklyArchive --registry=https://registry.npmjs.org/
 ```
 

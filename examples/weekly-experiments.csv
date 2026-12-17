@@ -1,0 +1,2 @@
+case,run_id,started_at,metric,value,unit,op,threshold,conditions,scope,revision
+tokenize,r2,2026-12-15T12:00:00+08:00,吞吐量,100,条/秒,>=,90,"4 核, 1K 语料",分词接口,demo-2

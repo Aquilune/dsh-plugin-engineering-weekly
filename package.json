@@ -1,7 +1,7 @@
 {
   "name": "dsh-plugin-engineering-weekly",
-  "version": "0.3.0",
-  "description": "科研周报：分析代码变更、跟踪跨周任务与验收，准备组会汇报。",
+  "version": "0.4.0",
+  "description": "多语言工程科研周报，核验实验记录、跟踪跨周任务，查询组会依据。",
   "type": "module",
   "main": "./src/index.js",
   "exports": {
@@ -16,6 +16,12 @@
     "src/git.js",
     "src/memory.js",
     "src/changes.js",
+    "src/languages.js",
+    "src/dependencies.js",
+    "src/tasks.js",
+    "src/evidence.js",
+    "src/experiments.js",
+    "src/lookup.js",
     "examples/",
     "docs/",
     "cordis.patch.yml",
@@ -25,6 +31,7 @@
     "test": "node --test",
     "demo": "node scripts/demo.js",
     "demo:history": "node scripts/history-demo.js",
+    "demo:mixed": "node scripts/mixed-demo.js",
     "pack:release": "node scripts/pack.js"
   },
   "engines": {
@@ -40,7 +47,10 @@
   ],
   "dependencies": {
     "commonmark": "0.31.2",
-    "typescript": "5.9.3"
+    "csv-parse": "6.1.0",
+    "tree-sitter-wasms": "0.1.13",
+    "typescript": "5.9.3",
+    "web-tree-sitter": "0.25.10"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-llm": "0.2.1-rc.3 || 0.2.2-rc.5",
