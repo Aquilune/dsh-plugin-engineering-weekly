@@ -2,6 +2,8 @@ import path from 'node:path'
 import { ensureActive, readCommits, WeeklyError } from './git.js'
 import { readPeriod, readWeeklyInputs } from './inputs.js'
 import { groupWorkItems } from './acceptance.js'
+import { codeContext } from './changes.js'
+import { buildBriefing, carriedPlans, loadTimeline, projectDir, storeJSON } from './memory.js'
 
 export { WeeklyError } from './git.js'
 
@@ -15,9 +17,22 @@ export async function collectWeeklyProgress(options) {
   }
   const period = readPeriod(options.start, options.end)
   const git = await readCommits(directory, gitRef, period, signal)
-  const { plans, notes } = await readWeeklyInputs(git.repository, options, git.commits, git.warnings)
+  const mode = options.memoryMode ?? 'auto'
+  if (!['auto', 'preview', 'off'].includes(mode)) throw new WeeklyError('INVALID_ARGUMENT', '无效的记忆模式。')
+  const dir = mode === 'off' ? null : await projectDir(git.repository, gitRef, signal, options.memoryRoot)
+  const history = await loadTimeline(dir, period, git.warnings, signal)
+  const { plans, notes } = await readWeeklyInputs(git.repository, {
+    ...options, carried: carriedPlans(history), savedNotes: history.same?.notes,
+  }, git.commits, git.warnings)
+  const context = await codeContext(git, signal)
+  const report = { ...git, gitRef, period, plans, notes, workItems: groupWorkItems(git.commits, plans), ...context }
+  const { snapshot, briefing } = buildBriefing(report, history)
   ensureActive(signal)
-  return { ...git, gitRef, period, plans, notes, workItems: groupWorkItems(git.commits, plans) }
+  if (mode === 'auto') {
+    try { await storeJSON(history.file, snapshot) }
+    catch (cause) { throw new WeeklyError('MEMORY_FAILED', '无法保存周报记忆，请检查本地目录或选择 preview。', { cause }) }
+  }
+  return { ...report, briefing, memoryMode: mode }
 }
 
 const categories = {
@@ -104,6 +119,33 @@ export function renderWeeklyMarkdown(report) {
     '- Git 范围：' + plain(gitRef) + (revision ? '（' + revision.slice(0, 12) + '）' : '') + ' 中的非合并提交，按提交时间纳入',
     '',
   ]
+  if (report.briefing) {
+    const { summary, alerts, questions, tasks, facts } = report.briefing
+    const section = (title, rows, limit = 15) => {
+      if (!rows.length) return
+      lines.push('### ' + title, '', ...rows.slice(0, limit).map(row => '- ' + plain(row)))
+      if (rows.length > limit) lines.push('- 另有 ' + (rows.length - limit) + ' 项，详见结构化结果。')
+      lines.push('')
+    }
+    lines.push('## 组会简报', '', '项目记忆：' + ({ auto: '本期已保存到本机', off: '关闭', preview: '仅读取，不保存' })[report.memoryMode] + '。', '')
+    section('近四周已有记录', summary, 28)
+    section('进度与风险', alerts)
+    section('导师可能追问', questions)
+    section('DSH 编辑记录（文件级，非整份代码归属）', report.briefing.reviews)
+    section('任务轨迹', tasks.map(task => task.title + '：' + task.timeline.map(step => {
+      const [date, pair] = step.split(' ')
+      const [state, check] = pair.split('/')
+      return date + ' ' + planLabels[state] + (acceptanceLabels[check] ? ' · ' + acceptanceLabels[check] : '')
+    }).join(' → ')))
+    section('项目备忘（笔记来源）', facts.slice().reverse().map(f => f.date + ' ' + f.kind + ' ' + f.key + '：' + f.text))
+    if (report.modifiedFiles.length) {
+      lines.push('## 变更与测试线索', '', '影响范围按 JS/TS 相对导入推断；测试线索不代表实际覆盖率或运行结果。', '')
+      section('变更文件', report.modifiedFiles)
+      section('变更函数', report.changedFunctions)
+      section('可能受影响的模块', report.affectedModules)
+      section('待核对测试', report.missingTests)
+    }
+  }
   renderWorkItems(lines, workItems, commits)
   lines.push('## 本周代码进展', '')
   if (!commits.length) lines.push('本周期没有收录 Git 提交。', '')

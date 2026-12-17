@@ -18,7 +18,7 @@ export function ensureActive(signal) {
   if (signal?.aborted) throw new WeeklyError('ABORTED', '已取消周报整理。')
 }
 
-async function git(directory, args, signal, failureMessage) {
+export async function git(directory, args, signal, failureMessage = '无法读取 Git 变更。', limit = 512 * 1024) {
   ensureActive(signal)
   // Inherited Git overrides can point a local command at a different repository.
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^git_/i.test(key)))
@@ -28,7 +28,7 @@ async function git(directory, args, signal, failureMessage) {
       env,
       windowsHide: true,
       timeout: 10000,
-      maxBuffer: 512 * 1024,
+      maxBuffer: limit,
       encoding: 'utf8',
     })
     return stdout

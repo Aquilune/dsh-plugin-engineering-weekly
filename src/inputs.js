@@ -196,8 +196,11 @@ export async function readWeeklyInputs(repository, options, commits, warnings) {
     options.previousReport ? readText(repository, options.previousReport, options.signal) : null,
     options.notesFile ? readText(repository, options.notesFile, options.signal) : null,
   ])
-  const plans = collectPlans(previous, warnings)
+  const plans = !previous && options.carried?.length
+    ? options.carried.map((plan, i) => ({ ...plan, id: 'P' + (i + 1) }))
+    : collectPlans(previous, warnings)
   const inlineNotes = options.notes ? { source: '会话笔记', text: options.notes } : null
-  const notes = collectNotes([inlineNotes, fileNotes], warnings)
+  const notes = !inlineNotes && !fileNotes && !previous && options.savedNotes
+    ? options.savedNotes : collectNotes([inlineNotes, fileNotes], warnings)
   return { plans: comparePlans(assessAcceptance(plans, notes, warnings), commits, notes, warnings), notes }
 }

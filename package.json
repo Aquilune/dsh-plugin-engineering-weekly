@@ -1,19 +1,47 @@
 {
   "name": "dsh-plugin-engineering-weekly",
-  "version": "0.2.0",
-  "description": "科研周报：汇总软件工程工单进展，核对上周计划和本周验收证据。",
+  "version": "0.3.0",
+  "description": "科研周报：分析代码变更、跟踪跨周任务与验收，准备组会汇报。",
   "type": "module",
   "main": "./src/index.js",
-  "exports": { ".": "./src/index.js", "./report": "./src/report.js" },
-  "files": ["src/", "examples/", "cordis.patch.yml", "README.md"],
+  "exports": {
+    ".": "./src/index.js",
+    "./report": "./src/report.js"
+  },
+  "files": [
+    "src/index.js",
+    "src/acceptance.js",
+    "src/inputs.js",
+    "src/report.js",
+    "src/git.js",
+    "src/memory.js",
+    "src/changes.js",
+    "examples/",
+    "docs/",
+    "cordis.patch.yml",
+    "README.md"
+  ],
   "scripts": {
     "test": "node --test",
     "demo": "node scripts/demo.js",
-    "pack:release": "npm pack --pack-destination release"
+    "demo:history": "node scripts/history-demo.js",
+    "pack:release": "node scripts/pack.js"
   },
-  "engines": { "node": ">=24.9.0", "dsh": "0.2.1-rc.3 || 0.2.2-rc.5" },
-  "keywords": ["dsh-plugin", "deepseek", "weekly-report", "software-engineering", "git"],
-  "dependencies": { "commonmark": "0.31.2" },
+  "engines": {
+    "node": ">=24.9.0",
+    "dsh": "0.2.1-rc.3 || 0.2.2-rc.5"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek",
+    "weekly-report",
+    "software-engineering",
+    "git"
+  ],
+  "dependencies": {
+    "commonmark": "0.31.2",
+    "typescript": "5.9.3"
+  },
   "peerDependencies": {
     "@deepseek-ai/dsh-llm": "0.2.1-rc.3 || 0.2.2-rc.5",
     "@deepseek-ai/dsh-tools": "0.2.1-rc.3 || 0.2.2-rc.5"
@@ -25,5 +53,9 @@
     "@deepseek-ai/dsh-tool-executor-native": "0.2.2-rc.5",
     "@deepseek-ai/dsh-tools": "0.2.2-rc.5"
   },
-  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
 }

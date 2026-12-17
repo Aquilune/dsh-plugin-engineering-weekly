@@ -2,6 +2,25 @@
 
 独立的 DeepSeek Harness（DSH）插件。按工单整理新增功能、修复和测试相关提交，结合上周计划与本周记录核对验收进度，生成周报草稿和组会待讨论事项。
 
+## 0.3.0 快速体验
+
+运行 `npm.cmd run demo:history`，打开 `output/history-demo.md`。示例用四周合成订单项目展示：普通订单刚好 99 元的边界错误 → 调整后仍失败 → 等待确认 → 复测通过。第四周仅修改 ShippingService.ts，报告定位 isFreeShipping、直接依赖 NormalOrder.ts 和间接依赖 MemberOrder.ts。没有同期关联测试变更时提示人工核对。
+
+默认按 Git 根目录与引用在本机 `~/.dsh-engineering` 保存周报摘要、笔记和计划，目录可用环境变量 DSH_ENGINEERING_HOME 指定。只预览请传 `memory_mode: preview`；完全跳过周报记忆传 `memory_mode: off`。同周期不传新资料可复用已存笔记，传入新笔记或上周计划会重建本期记录，请给出完整资料。下一周期没有明确计划时，自动带入上一期未结任务。显式上周计划优先。旧证据只作历史，不能替代新一轮验收。
+
+笔记中可按行记录以下事实，相同类别和编号以最新记录为准。问题关闭请用同一个编号。具体修改归属、导致缺陷的提交、人工评审结论均须提供真实依据。
+
+~~~text
+设计决策 #42：两类订单共享规则，避免门槛不一致
+未解决 BUG-42：99 元仍收运费
+已解决 BUG-42：手动核对边界样例通过
+已审查 abc1234：完成同行复核，仍需验收
+历史缺陷 abc1234：包邮条件遗漏相等边界
+AI修改 ShippingService.ts：DSH 协助补充边界判断
+~~~
+
+查看[架构与开发模式](docs/ARCHITECTURE.md)、[需求、演示与协作记录](docs/DEVELOPMENT-LOG.md)、[独立评审和 Git 约束组件](docs/WORKFLOW.md)。自动评审和 Git 管理是两个独立安装包。
+
 ## 在 DSH 里使用
 
 工具名称为 `engineering_weekly_report`。第一轮只需提供 Git 项目目录和日期。下面用本工作区的 `lab` 历史记录演示：
@@ -46,12 +65,14 @@
 
 可以运行 `npm.cmd run demo`，生成一套演示 Git 记录、周报预览和可在 DSH 发送的试用消息。演示输入见 [验收计划](examples/acceptance-plan.md) 和 [验收记录](examples/acceptance-notes.md)。
 
+在源码目录中，`docs/DEVELOPMENT-LOG.md` 按迭代记录需求、演示结果和智能体协作经验。运行演示后可在 `output/acceptance-demo-run.md` 查看本次输入和试用消息。
+
 ## 取材范围
 
 - 一次汇报一个 Git 工作区。默认检查当前 `HEAD` 可达的非合并提交，按 Git 提交者时间和北京时间取 1 至 7 天，包含起止日期。可用 `git_ref` 指定本地分支、标签或提交。
 - 按提交标题分类，识别 `feat:`、`fix:` 等常见约定和部分中文前缀。未识别项保留在「其他提交」。相同标题在草稿里合并展示并保留提交号。代码变更不等于已上线，测试提交也不代表测试已通过。
 - 从提交标题、`Refs:`、`Fixes:` 和 `Closes:` 等指定 Git 尾注提取工单号。单独列出涉及多个工单的提交，保留用于核对的提交号。
-- 工具读取 Git 元数据和明确给出的 UTF-8 Markdown/TXT 文件，不执行项目的测试或构建。DSH 将提取的提交标题、计划和笔记提供给对话模型。未提交的工作可添加到笔记。
+- 工具读取本地 Git 历史、变更和 JS/TS 源码，以及指定的 UTF-8 Markdown/TXT 文件，不执行项目的测试或构建。DSH 将报告中的提交标题、文件名、函数名、历史摘要、计划和笔记提供给对话模型。未提交的工作可添加到笔记。近四周汇总只覆盖已有报告。静态依赖线索不等于运行时影响，测试提示不是覆盖率。
 
 ## 安装与验证
 
@@ -62,7 +83,7 @@ npm.cmd ci --ignore-scripts
 npm.cmd test
 New-Item -ItemType Directory -Force release | Out-Null
 npm.cmd run pack:release
-$weeklyArchive = (Resolve-Path -LiteralPath '.\release\dsh-plugin-engineering-weekly-0.2.0.tgz').Path
+$weeklyArchive = (Resolve-Path -LiteralPath '.\release\dsh-plugin-engineering-weekly-0.3.0.tgz').Path
 dsh plugin --profile desktop add $weeklyArchive --registry=https://registry.npmjs.org/
 ```
 
