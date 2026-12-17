@@ -1,0 +1,28 @@
+{
+  "name": "dsh-plugin-engineering-weekly",
+  "version": "0.1.0",
+  "description": "科研周报：按 Git 提交、上周计划和本周笔记整理软件工程周报。",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": { ".": "./src/index.js", "./report": "./src/report.js" },
+  "files": ["src/", "examples/", "cordis.patch.yml", "README.md"],
+  "scripts": {
+    "test": "node --test",
+    "pack:release": "npm pack --pack-destination release"
+  },
+  "engines": { "node": ">=24.9.0", "dsh": "0.2.1-rc.3 || 0.2.2-rc.5" },
+  "keywords": ["dsh-plugin", "deepseek", "weekly-report", "software-engineering", "git"],
+  "dependencies": { "commonmark": "0.31.2" },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-llm": "0.2.1-rc.3 || 0.2.2-rc.5",
+    "@deepseek-ai/dsh-tools": "0.2.1-rc.3 || 0.2.2-rc.5"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.1.0",
+    "@deepseek-ai/dsh-llm": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-system-prompt": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-tool-executor-native": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.5"
+  },
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
+}
