@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import path from 'node:path'
 import { promisify } from 'node:util'
+import { ticketIds } from './acceptance.js'
 
 const run = promisify(execFile)
 const maxCommits = 80
@@ -82,24 +83,27 @@ export async function readCommits(directory, ref, period, signal) {
     '--since-as-filter=' + period.start + 'T00:00:00+08:00',
     '--until=' + period.end + 'T23:59:59+08:00',
     '--max-count=' + (maxCommits + 1),
-    '--format=tformat:%H%x00%cI%x00%s', revision, '--',
+    '--format=tformat:%H%x00%cI%x00%s%x00%(trailers:key=Refs,key=Fixes,key=Closes,valueonly,unfold)', revision, '--',
   ], signal, '无法读取指定日期内的 Git 提交。')
   const fields = raw ? raw.slice(0, -1).split('\0') : []
-  if (fields.length % 3 !== 0) throw new WeeklyError('GIT_FAILED', 'Git 返回的提交记录格式不完整。')
-  if (fields.length / 3 > maxCommits) warnings.push('提交超过 80 条，只收录 Git 遍历返回的前 80 条。')
+  if (fields.length % 4 !== 0) throw new WeeklyError('GIT_FAILED', 'Git 返回的提交记录格式不完整。')
+  if (fields.length / 4 > maxCommits) warnings.push('提交超过 80 条，只收录 Git 遍历返回的前 80 条。')
   if ((await git(directory, ['rev-parse', '--is-shallow-repository'], signal,
     '无法判断 Git 历史是否完整。')).trim() === 'true') {
     warnings.push('这是浅克隆，当前本地历史可能只覆盖本周的一部分。')
   }
   const commits = []
-  for (let index = 0; index < Math.min(fields.length, maxCommits * 3); index += 3) {
-    const [id, committedAt, fullSubject] = fields.slice(index, index + 3)
+  for (let index = 0; index < Math.min(fields.length, maxCommits * 4); index += 4) {
+    const [id, committedAt, fullSubject, trailers] = fields.slice(index, index + 4)
+    const tickets = ticketIds(fullSubject + '\n' + trailers)
     commits.push({
       id,
       committedAt,
       category: classify(fullSubject),
       subject: fullSubject.length > maxSubjectLength ? fullSubject.slice(0, maxSubjectLength - 1) + '…' : fullSubject,
+      tickets: tickets.slice(0, 12),
     })
+    if (tickets.length > 12) warnings.push('提交 ' + id.slice(0, 12) + ' 中的工单号超过 12 个，只保留前 12 个。')
   }
   if (!commits.length) warnings.push('所选分支在这段日期内没有可见的非合并提交。')
   return { repository: path.normalize(repository), revision, commits, warnings }

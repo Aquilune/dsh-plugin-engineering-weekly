@@ -1,6 +1,6 @@
 # 科研周报 · 软件工程
 
-独立的 DeepSeek Harness（DSH）插件。汇报软件工程项目每周推进了什么：新增功能、解决的问题、重构、测试和文档变更。把上周计划和本周记录一起交给它，还能整理完成情况、卡点和待确认事项。
+独立的 DeepSeek Harness（DSH）插件。按工单整理新增功能、修复和测试相关提交，结合上周计划与本周记录核对验收进度，生成周报草稿和组会待讨论事项。
 
 ## 在 DSH 里使用
 
@@ -22,10 +22,35 @@
 
 草稿自动带入尚未确认完成的计划。定稿后可把这份 Markdown 作为下周输入。格式示例见 [上周周报](examples/previous-week.md) 和 [本周记录](examples/current-notes.md)。
 
+## 核对验收进度
+
+对有明确交付标准的工作，在计划条目下面嵌套验收项。每项用一个简短的英文或数字编号，同一计划内不重复。
+
+```markdown
+## 下周计划
+
+- #42 增加 CSV 导出
+  - 验收 columns：导出列名与约定一致
+  - 验收 empty：没有数据时仍可下载表头
+```
+
+本周笔记可引用工单编号，也可引用计划顺序编号。例如：
+
+```text
+验收通过 #42/columns：对照三份样例，列名和字段顺序一致。
+验收失败 #42/empty：空数据下载返回 500。
+验收受阻 P3/load：测试库连不上，未运行并发测试。
+```
+
+为计划声明验收项后，只有各项都有明确的通过记录，且没有明确的未完成状态，才标为完成。没有证据的事项标为待验证，互相矛盾的记录列为证据冲突。同一个工单的多个计划使用相同验收编号时，改用 `P1` 等计划编号明确归属。未结项和验收标准带入下周，本周验收结果保留在当前周报供追溯。测试结果来自用户提交的证据。
+
+可以运行 `npm.cmd run demo`，生成一套演示 Git 记录、周报预览和可在 DSH 发送的试用消息。演示输入见 [验收计划](examples/acceptance-plan.md) 和 [验收记录](examples/acceptance-notes.md)。
+
 ## 取材范围
 
 - 一次汇报一个 Git 工作区。默认检查当前 `HEAD` 可达的非合并提交，按 Git 提交者时间和北京时间取 1 至 7 天，包含起止日期。可用 `git_ref` 指定本地分支、标签或提交。
 - 按提交标题分类，识别 `feat:`、`fix:` 等常见约定和部分中文前缀。未识别项保留在「其他提交」。相同标题在草稿里合并展示并保留提交号。代码变更不等于已上线，测试提交也不代表测试已通过。
+- 从提交标题、`Refs:`、`Fixes:` 和 `Closes:` 等指定 Git 尾注提取工单号。单独列出涉及多个工单的提交，保留用于核对的提交号。
 - 工具读取 Git 元数据和明确给出的 UTF-8 Markdown/TXT 文件，不执行项目的测试或构建。DSH 将提取的提交标题、计划和笔记提供给对话模型。未提交的工作可添加到笔记。
 
 ## 安装与验证
@@ -37,7 +62,7 @@ npm.cmd ci --ignore-scripts
 npm.cmd test
 New-Item -ItemType Directory -Force release | Out-Null
 npm.cmd run pack:release
-$weeklyArchive = (Resolve-Path -LiteralPath '.\release\dsh-plugin-engineering-weekly-0.1.0.tgz').Path
+$weeklyArchive = (Resolve-Path -LiteralPath '.\release\dsh-plugin-engineering-weekly-0.2.0.tgz').Path
 dsh plugin --profile desktop add $weeklyArchive --registry=https://registry.npmjs.org/
 ```
 

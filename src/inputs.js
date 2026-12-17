@@ -3,6 +3,7 @@ import { open } from 'node:fs/promises'
 import path from 'node:path'
 import { Parser } from 'commonmark'
 import { ensureActive, WeeklyError } from './git.js'
+import { assessAcceptance, ticketIds } from './acceptance.js'
 
 const maxFileBytes = 64 * 1024
 const maxNoteLines = 40
@@ -76,6 +77,29 @@ function isPlanHeading(heading) {
   return /^(下周(?:计划|安排|目标|工作计划|工作安排|工作)|next week(?: plans?)?)$/i.test(title)
 }
 
+function collectCriteria(item, source) {
+  const criteria = new Map()
+  for (let block = item.firstChild.next; block; block = block.next) {
+    if (block.type !== 'list') continue
+    for (let bullet = block.firstChild; bullet; bullet = bullet.next) {
+      if (bullet.firstChild?.type !== 'paragraph') continue
+      const text = inlineText(bullet.firstChild)
+      if (!/^验收(?:\s|[:：]|$)/.test(text)) continue
+      const line = bullet.sourcepos[0][0]
+      const criterion = /^验收\s+([a-z0-9][a-z0-9_-]{0,31})\s*[:：]\s*(\S.*)$/.exec(text)
+      const location = source + ' 第 ' + line + ' 行'
+      if (!criterion) throw argumentError(location + ' 的验收项请写成“验收 csv-header：检查列名”。')
+      const [, id, title] = criterion
+      if (criteria.has(id)) throw argumentError(location + ' 的验收项编号重复：' + id + '。')
+      if (criteria.size === 8 || title.length > maxLineLength) {
+        throw argumentError(location + ' 超出限制：每项计划最多 8 个验收项，每项最多 400 字符。')
+      }
+      criteria.set(id, { id, title, source, line })
+    }
+  }
+  return [...criteria.values()]
+}
+
 function collectPlans(previous, warnings) {
   if (!previous) {
     warnings.push('未提供上周周报，本次草稿没有上周计划可对照。')
@@ -94,7 +118,7 @@ function collectPlans(previous, warnings) {
       const paragraph = item.firstChild
       if (paragraph?.type !== 'paragraph') continue
       const title = inlineText(paragraph).replace(/^\[[ xX]\]\s+/, '').trim()
-      if (title) items.push({ title, line: item.sourcepos[0][0] })
+      if (title) items.push({ title, line: item.sourcepos[0][0], node: item })
     }
   }
   if (!items.length) warnings.push('上周周报中没有找到可对照的计划项。请使用“## 下周计划”和 Markdown 列表。')
@@ -104,6 +128,8 @@ function collectPlans(previous, warnings) {
   }
   return items.slice(0, maxPlans).map((item, index) => ({
     id: 'P' + (index + 1), title: shorten(item.title), source: previous.source, line: item.line,
+    tickets: ticketIds(item.title),
+    criteria: collectCriteria(item.node, previous.source),
   }))
 }
 
@@ -124,8 +150,17 @@ function collectNotes(sources, warnings) {
 
 const planStatuses = { 完成: 'done', 已完成: 'done', 进行中: 'in_progress', 受阻: 'blocked', 待确认: 'pending_confirmation' }
 
-function ticketIds(text) {
-  return text.match(/#\d+\b|\b[A-Z][A-Z0-9]+-\d+\b/g) ?? []
+function planStatus(plan, statuses, warnings) {
+  if (statuses.size > 1) {
+    warnings.push(plan.id + ' 的笔记给出了不同状态，已标为待确认。')
+    return 'pending_confirmation'
+  }
+  const [explicit] = statuses
+  if (plan.acceptanceStatus === 'not_defined') return explicit ?? 'pending_confirmation'
+  if (explicit && explicit !== 'done') return explicit
+  if (plan.acceptanceStatus === 'passed') return 'done'
+  if (explicit === 'done') warnings.push(plan.id + ' 记录为完成，但验收项尚未全部通过，已标为待确认。')
+  return 'pending_confirmation'
 }
 
 function comparePlans(plans, commits, notes, warnings) {
@@ -140,15 +175,13 @@ function comparePlans(plans, commits, notes, warnings) {
   return plans.map(plan => {
     const linkedNotes = signals.filter(signal => signal.id === plan.id)
     const statuses = new Set(linkedNotes.map(signal => signal.status))
-    if (statuses.size > 1) warnings.push(plan.id + ' 的笔记给出了不同状态，已标为待确认。')
-    const ids = ticketIds(plan.title)
     const title = plan.title.toLowerCase()
     const candidates = commits.filter(commit =>
-      ticketIds(commit.subject).some(id => ids.includes(id))
-      || (title.length >= 4 && commit.subject.toLowerCase().includes(title)))
+      commit.tickets.some(id => plan.tickets.includes(id))
+      || (!plan.tickets.length && title.length >= 4 && commit.subject.toLowerCase().includes(title)))
     return {
       ...plan,
-      status: statuses.size === 1 ? [...statuses][0] : 'pending_confirmation',
+      status: planStatus(plan, statuses, warnings),
       noteEvidence: linkedNotes.map(({ note }) => note),
       relatedCommits: candidates.slice(0, 8).map(commit => commit.id),
     }
@@ -166,5 +199,5 @@ export async function readWeeklyInputs(repository, options, commits, warnings) {
   const plans = collectPlans(previous, warnings)
   const inlineNotes = options.notes ? { source: '会话笔记', text: options.notes } : null
   const notes = collectNotes([inlineNotes, fileNotes], warnings)
-  return { plans: comparePlans(plans, commits, notes, warnings), notes }
+  return { plans: comparePlans(assessAcceptance(plans, notes, warnings), commits, notes, warnings), notes }
 }
