@@ -3,7 +3,7 @@
  * 最后检查工具结果。这里负责判断和反馈，实际命令仍由 DSH 原有工具执行。
  */
 
-import { git } from './git.js'
+import { git } from '../infrastructure/git/client.js'
 import { shells, isEdit, workspace, snapshot, workingDir } from './workspace.js'
 
 export const name = 'git-guardian'

@@ -1,7 +1,7 @@
 // 实验规则使用小样本，检查成功标志与原始观测互相矛盾时的行为。
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { deliveryResult, metricResult } from '../src/experiments.js'
+import { deliveryResult, metricResult } from '../src/domain/experiments.js'
 
 const period = { start: '2026-12-07', end: '2026-12-13' }
 test('消息总量相同仍可能漏收；错批次和缺失暂停期观测不可认定通过', () => {

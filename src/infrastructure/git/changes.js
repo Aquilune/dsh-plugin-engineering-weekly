@@ -1,13 +1,12 @@
+import { git } from './client.js'
+import { ensureActive } from '../../shared/errors.js'
+import { languageRegistry } from '../languages/registry.js'
+import { isTest, dependencyGraph } from '../languages/dependencies.js'
 /**
  * 代码分析分三步：逐提交找文件 → 比较变更前后的函数 → 沿反向依赖图找使用方。
  * 例如 MemberOrder 引用 NormalOrder，后者引用 ShippingService。修改运费函数后，
  * 从 ShippingService 反向查找会得到两类订单，但静态关联不能证明运行时一定受影响。
  */
-
-import { git, ensureActive } from './git.js'
-
-import { languageRegistry } from './languages.js'
-import { isTest, dependencyGraph } from './dependencies.js'
 
 const excluded = /(?:^|\/)(?:node_modules|dist|vendor|build|coverage|\.git)\//
 

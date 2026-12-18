@@ -1,29 +1,3 @@
-// 识别 #42 或 PROJ-42。边界条件减少从路径和长标识符中误取编号的机会。
-const issuePattern = /(?<![\w/])#\d{1,16}(?!\w)|\b[A-Z][A-Z0-9]{1,23}-\d{1,16}\b/g
-
-// 同一标题和尾注可能都包含 #42。Set 按首次出现顺序去重，避免误当作共享提交。
-export function ticketIds(text) {
-  return [...new Set(text.match(issuePattern) ?? [])]
-}
-
-// 单工单提交按编号放入 Map。无编号的保留在原始提交列表，多工单的由报告单列展示。
-// 计划本身也可能引用多个工单，因此通过 includes 查找所有关联计划。
-export function groupWorkItems(commits, plans) {
-  const groups = new Map()
-  for (const commit of commits) {
-    if (commit.tickets.length !== 1) continue
-    const [id] = commit.tickets
-    if (!groups.has(id)) groups.set(id, [])
-    groups.get(id).push(commit)
-  }
-  return [...groups].map(([id, changes]) => ({
-    id,
-    commitIds: changes.map(commit => commit.id),
-    categories: [...new Set(changes.map(commit => commit.category))],
-    planIds: plans.filter(plan => plan.tickets.includes(id)).map(plan => plan.id),
-  }))
-}
-
 const outcomes = { 验收通过: 'passed', 验收失败: 'failed', 验收受阻: 'blocked' }
 // 例：“验收失败 #42/empty：返回 500”。三个捕获组为结论、目标计划或工单、验收项编号。
 // 冒号后必须有实际说明，只有标签的笔记不能作为证据。

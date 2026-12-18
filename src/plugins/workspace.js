@@ -4,8 +4,8 @@
  */
 
 import path from 'node:path'
-import { git } from './git.js'
-import { projectDir, storeJSON } from './memory.js'
+import { git } from '../infrastructure/git/client.js'
+import { projectDir, storeJSON } from '../infrastructure/memory/storage.js'
 import { randomUUID } from 'node:crypto'
 
 // 只识别列出的命令工具。工具名单独维护，便于核对 DSH 版本或扩展的命名差异。

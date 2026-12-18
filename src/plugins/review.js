@@ -7,9 +7,10 @@
 import path from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
 import { lstat, readFile, realpath } from 'node:fs/promises'
-import { git } from './git.js'
+import { git } from '../infrastructure/git/client.js'
 import { isEdit, workspace, workingDir } from './workspace.js'
-import { loadTimeline, storeJSON } from './memory.js'
+import { loadTimeline } from '../infrastructure/memory/history.js'
+import { storeJSON } from '../infrastructure/memory/storage.js'
 
 export const name = 'code-review-assistant'
 export const inject = ['tools']

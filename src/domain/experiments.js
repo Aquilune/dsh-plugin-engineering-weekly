@@ -1,9 +1,3 @@
-/**
- * 领域规则与文件读取分开。每条观测给出结论、依据和适用范围。
- * “实验通过”只说明该次实验满足记录中的条件，能否结项由 acceptance.js 另行判断。
- */
-import { parse } from 'csv-parse/sync'
-
 const id = value => typeof value === 'string' && /^[\p{L}\p{N}_.-]{1,100}$/u.test(value)
 const text = value => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, 240) : '')
 const check = (status, reason) => ({ status, reason })
@@ -53,28 +47,6 @@ function decimal(value) {
   return typeof value === 'string' && /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(value)
     ? Number(value)
     : NaN
-}
-
-// JSON、CSV、逐行 JSON 日志共享数值判定，禁止将空值、布尔值等隐式转换为 0。
-export function metricRows(source, raw) {
-  if (/\.csv$/i.test(source)) {
-    return parse(raw, {
-      bom: true,
-      skip_empty_lines: true,
-      trim: true,
-      info: true,
-      columns: names => {
-        if (new Set(names).size !== names.length) throw Error('CSV 列名重复')
-        return names
-      },
-    }).map(({ record, info }) => ({ row: record, line: info.lines }))
-  }
-  if (/\.(?:jsonl|log)$/i.test(source)) {
-    return raw.split(/\r?\n/).flatMap((s, i) => (s.trim() ? [{ row: JSON.parse(s), line: i + 1 }] : []))
-  }
-  const data = JSON.parse(raw)
-  const rows = Array.isArray(data) ? data : (data.experiments ?? [data])
-  return rows.map((row, i) => ({ row, line: i + 1 }))
 }
 
 export function metricResult(row, source, line, period) {

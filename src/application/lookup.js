@@ -1,11 +1,13 @@
+import { git } from '../infrastructure/git/client.js'
+import { WeeklyError } from '../shared/errors.js'
+import { readPeriod } from '../domain/period.js'
+import { projectDir } from '../infrastructure/memory/storage.js'
+import { loadTimeline } from '../infrastructure/memory/history.js'
 /**
  * 独立的组会追问入口。只搜索已有快照，既不执行实验也不覆盖用户之前保存的计划。
  * 与周报共用根目录、分支隔离和时间窗口，避免引用未来的记录。
  */
 import path from 'node:path'
-import { git, WeeklyError } from './git.js'
-import { readPeriod } from './inputs.js'
-import { projectDir, loadTimeline } from './memory.js'
 
 export async function lookupEvidence({ repository, gitRef = 'HEAD', asOf, query, memoryRoot, signal }) {
   if (

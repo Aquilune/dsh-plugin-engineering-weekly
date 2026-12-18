@@ -13,9 +13,9 @@ import { Context } from '@deepseek-ai/cordis'
 import ToolsService, { defineTool } from '@deepseek-ai/dsh-tools'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import * as NativeExecutor from '@deepseek-ai/dsh-tool-executor-native'
-import * as guardian from '../src/guardian.js'
-import * as review from '../src/review.js'
-import { projectDir } from '../src/memory.js'
+import * as guardian from '../src/plugins/guardian.js'
+import * as review from '../src/plugins/review.js'
+import { projectDir } from '../src/infrastructure/memory/storage.js'
 import { collectWeeklyProgress } from '../src/report.js'
 
 // 一个临时根目录容纳独立仓库和隔离记忆。测试结束统一清除，避免污染实际项目。

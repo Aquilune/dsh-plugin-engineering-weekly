@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readWeeklyInputs } from '../../src/inputs.js'
-import { compareMetrics } from '../../src/evidence.js'
+import { readWeeklyInputs } from '../../src/application/inputs.js'
+import { compareMetrics } from '../../src/domain/metrics.js'
 
 test('第 41 行复测失败仍须参与验收，不能因展示截断而结项', async () => {
   const carried = [

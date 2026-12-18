@@ -1,10 +1,8 @@
+import { classify, ticketIds } from './commits.js'
 /**
  * 一条提交可能同时修复问题和新增功能。保留原始提交分类，再生成独立的候选工作项视图。
  * 只在连接词之后存在明确的动作动词时拆分，不把普通名词列表切碎。
  */
-import { classify } from './git.js'
-import { ticketIds } from './acceptance.js'
-
 const splitAt =
   /(?:并且|同时|并|以及|[，,；;、]|\s+and\s+|\s+&\s+)\s*(?=新增|修复|修正|添加|支持|实现|优化|重构|增加|补齐|补充|完善|验证|测试|(?:feat|fix|test|add|implement|refactor|docs)\b)/i
 

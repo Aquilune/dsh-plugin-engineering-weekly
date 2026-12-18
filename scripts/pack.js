@@ -3,6 +3,7 @@
  * 三个插件打包后各有自己的入口、插件补丁和运行依赖，使用者可以按需安装。
  */
 
+import ts from 'typescript'
 import { copyFile, mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
@@ -19,6 +20,25 @@ const pack = cwd =>
     [process.env.npm_execpath, 'pack', '--ignore-scripts', '--pack-destination', release, '--silent'],
     { cwd, stdio: 'inherit' },
   )
+// 从事件入口遍历静态 ESM 依赖。插件各自打包，只共享真实使用的模块。
+async function copyModules(staging, entry) {
+  const pending = new Set([entry])
+  for (const name of pending) {
+    const from = path.join(root, 'src', name)
+    const target = path.join(staging, name)
+    await mkdir(path.dirname(target), { recursive: true })
+    await copyFile(from, target)
+    const source = ts.createSourceFile(name, await readFile(from, 'utf8'), ts.ScriptTarget.Latest)
+    for (const statement of source.statements) {
+      if (!ts.isImportDeclaration(statement) && !ts.isExportDeclaration(statement)) continue
+      const specifier = statement.moduleSpecifier?.text
+      if (!specifier?.startsWith('.')) continue
+      const dep = path.posix.join(path.posix.dirname(name), specifier)
+      if (dep.startsWith('../')) throw Error('引用超出构建目录：' + dep)
+      pending.add(dep)
+    }
+  }
+}
 // 周报插件直接使用根目录 package.json 的 files 白名单和 cordis.patch.yml。
 pack(root)
 // 另外两个包在临时目录单独组装。entry 决定 JS 入口，id 同时用于组件标识和 npm 包名。
@@ -32,10 +52,10 @@ for (const [entry, id, description] of [
     // 事件插件不需要引入周报分析器的全部依赖，宿主提供的工具服务声明为 peerDependencies。
     const info = {
       name,
-      version: '0.1.0',
+      version: '0.2.0',
       description,
       type: 'module',
-      main: './' + entry + '.js',
+      main: './plugins/' + entry + '.js',
       engines: meta.engines,
       keywords: ['dsh-plugin', 'git'],
       dsh: meta.dsh,
@@ -47,10 +67,7 @@ for (const [entry, id, description] of [
       '- insert:\n    - id: ' + id + '\n      name: ' + name + '\n',
     )
     await copyFile(path.join(root, 'docs', 'WORKFLOW.md'), path.join(staging, 'README.md'))
-    // 复制实际引用链：入口依赖 workspace、git 和 memory，git 还依赖 acceptance 中的工单提取函数。
-    for (const file of [entry, 'workspace', 'git', 'acceptance', 'memory']) {
-      await copyFile(path.join(root, 'src', file + '.js'), path.join(staging, file + '.js'))
-    }
+    await copyModules(staging, 'plugins/' + entry + '.js')
     pack(staging)
   } finally {
     // 只清理本轮 mkdtemp 创建的临时目录。打包失败也会经过 finally，已输出的 tgz 位于其外部。
