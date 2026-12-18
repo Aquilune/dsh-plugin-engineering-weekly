@@ -4,7 +4,7 @@
  */
 
 import path from 'node:path'
-import { collectWeeklyProgress, renderWeeklyMarkdown } from '../src/report.js'
+import { collectWeeklyProgress, renderWeeklyMarkdown } from '../dist/report.js'
 
 // 跳过 Node 可执行文件和脚本路径。前三项必填，后两项按顺序传上周计划和本周笔记。
 const [location, start, end, previousReport, notesFile] = process.argv.slice(2)

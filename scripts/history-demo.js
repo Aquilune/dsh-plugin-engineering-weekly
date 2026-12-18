@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
-import { collectWeeklyProgress, renderWeeklyMarkdown } from '../src/report.js'
+import { collectWeeklyProgress, renderWeeklyMarkdown } from '../dist/report.js'
 
 const output = fileURLToPath(new URL('../output/', import.meta.url))
 await mkdir(output, { recursive: true })

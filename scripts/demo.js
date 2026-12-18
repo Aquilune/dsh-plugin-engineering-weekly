@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process'
 import { copyFile, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { collectWeeklyProgress, renderWeeklyMarkdown } from '../src/report.js'
+import { collectWeeklyProgress, renderWeeklyMarkdown } from '../dist/report.js'
 
 // 相对当前脚本文件定位工程根目录，避免以启动命令时所在的目录作为样例来源。
 const root = fileURLToPath(new URL('../', import.meta.url))

@@ -24,7 +24,7 @@ const pack = cwd =>
 async function copyModules(staging, entry) {
   const pending = new Set([entry])
   for (const name of pending) {
-    const from = path.join(root, 'src', name)
+    const from = path.join(root, 'dist', name)
     const target = path.join(staging, name)
     await mkdir(path.dirname(target), { recursive: true })
     await copyFile(from, target)

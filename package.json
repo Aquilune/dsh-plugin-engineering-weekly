@@ -1,27 +1,30 @@
 {
   "name": "dsh-plugin-engineering-weekly",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "多语言工程科研周报，核验实验记录、跟踪跨周任务，查询组会依据。",
   "type": "module",
-  "main": "./src/index.js",
+  "main": "./dist/index.js",
   "exports": {
-    ".": "./src/index.js",
-    "./report": "./src/report.js"
+    ".": "./dist/index.js",
+    "./report": "./dist/report.js"
   },
   "files": [
-    "src/index.js",
-    "src/report.js",
-    "src/application/",
-    "src/domain/",
-    "src/infrastructure/",
-    "src/presentation/",
-    "src/shared/",
+    "dist/index.*",
+    "dist/report.*",
+    "dist/application/",
+    "dist/domain/",
+    "dist/infrastructure/",
+    "dist/presentation/",
+    "dist/shared/",
     "examples/",
     "docs/",
     "cordis.patch.yml",
     "README.md"
   ],
   "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit",
+    "prepack": "npm run build",
     "test": "node --test",
     "demo": "node scripts/demo.js",
     "demo:history": "node scripts/history-demo.js",
@@ -29,7 +32,12 @@
     "pack:release": "node scripts/pack.js",
     "format": "prettier --write src scripts test eslint.config.js",
     "format:check": "prettier --check src scripts test eslint.config.js",
-    "lint": "eslint src scripts test eslint.config.js"
+    "lint": "eslint src scripts test eslint.config.js",
+    "pretest": "npm run build",
+    "predemo": "npm run build",
+    "predemo:mixed": "npm run build",
+    "predemo:history": "npm run build",
+    "prepack:release": "npm run build"
   },
   "engines": {
     "node": ">=24.9.0",
@@ -70,5 +78,6 @@
     "bundle": {
       "patch": "./cordis.patch.yml"
     }
-  }
+  },
+  "types": "./dist/index.d.ts"
 }

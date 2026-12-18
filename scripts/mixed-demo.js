@@ -7,8 +7,8 @@ import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
-import { collectWeeklyProgress, renderWeeklyMarkdown } from '../src/report.js'
-import { lookupEvidence } from '../src/application/lookup.js'
+import { collectWeeklyProgress, renderWeeklyMarkdown } from '../dist/report.js'
+import { lookupEvidence } from '../dist/application/lookup.js'
 
 const out = fileURLToPath(new URL('../output/', import.meta.url))
 await mkdir(out, { recursive: true })
