@@ -1,29 +1,10 @@
-import type { ReportData, HistoryTimeline, Snapshot, Fact, PlanDefinition, Briefing } from './models.js'
-
+import type { ReportData, HistoryTimeline, Snapshot, PlanDefinition, Briefing } from './models.js'
 import { currentRecord } from './snapshot.js'
 import { samePlan, taskTimeline } from './timeline.js'
-/**
- * 根据历史和本期快照生成组会材料。长期备忘看全部 prior；近期成果和修复频率只看 records。
- * 应用层决定是否持久化，这里仅构造 snapshot 和 briefing 两个对象。
- */
-export function buildBriefing(
-  report: ReportData,
-  history: HistoryTimeline,
-): { snapshot: Snapshot; briefing: Briefing } {
-  const snapshot = currentRecord(report)
-  const records = [...history.recent, snapshot]
-  // 按时间重放事件。同一类别与编号更新为最新说明；“已解决”会移除对应“未解决”提醒。
-  // 旧快照仍保留当时的事实。Map 更新已有键的值时不会改变其原有插入顺序。
-  const memory = new Map<string, Fact>()
-  for (const entry of [...history.prior, snapshot]) {
-    for (const event of entry.events) {
-      const key = event.kind + ':' + event.key
-      if (event.kind === '已解决') memory.delete('未解决:' + event.key)
-      memory.set(key, event)
-    }
-  }
-  const alerts: string[] = [],
-    questions: string[] = []
+import { replayFacts } from './facts.js'
+
+function retestAlerts(report: ReportData, history: HistoryTimeline) {
+  const alerts: string[] = []
   // 已结项的计划不会自动带入新的一周。相关文件再次改动时只建议复测，保留原验收结论。
   const changed = new Set(report.modifiedFiles)
   const completed: PlanDefinition[] = []
@@ -43,6 +24,43 @@ export function buildBriefing(
         )
     }
   }
+  return alerts
+}
+function summarizeWeek(r: Snapshot) {
+  const items = r.commits.filter(c => ['feature', 'fix'].includes(c.category))
+  const outcomes = r.plans.filter(p => p.status === 'done').map(p => p.title)
+  return (
+    r.start +
+    ' 至 ' +
+    r.end +
+    '：' +
+    r.commits.length +
+    ' 条提交，' +
+    (r.plans.length ? '完成 ' + outcomes.length + ' 项' : '无计划可对照') +
+    (outcomes.length ? '（' + outcomes.slice(0, 3).join('；') + '）' : '') +
+    (items.length
+      ? '；' +
+        items
+          .slice(0, 3)
+          .map(c => c.subject + ' [' + c.id.slice(0, 8) + ']')
+          .join('；')
+      : '')
+  )
+}
+/**
+ * 根据历史和本期快照生成组会材料。长期备忘看全部 prior；近期成果和修复频率只看 records。
+ * 应用层决定是否持久化，这里仅构造 snapshot 和 briefing 两个对象。
+ */
+export function buildBriefing(
+  report: ReportData,
+  history: HistoryTimeline,
+): { snapshot: Snapshot; briefing: Briefing } {
+  const snapshot = currentRecord(report)
+  const records = [...history.recent, snapshot]
+  const facts = replayFacts([...history.prior, snapshot])
+  const alerts: string[] = [],
+    questions: string[] = []
+  alerts.push(...retestAlerts(report, history))
   for (const e of report.experiments) {
     if (e.status !== 'passed') alerts.push(e.scenario + '@' + e.runId + ' 需复核，' + e.reason)
     if (e.status === 'conflicting') questions.push(e.scenario + ' 的原始记录和汇总结论为什么不一致？')
@@ -76,33 +94,13 @@ export function buildBriefing(
     alerts.push(file + '：近四周有 ' + n + ' 期修复提交涉及此文件，建议核对是否反复回归')
     questions.push(file + ' 的多次修复是否同源？有哪些回归用例？')
   }
-  const facts = [...memory.values()]
+
   for (const item of facts.filter(f => f.kind === '未解决'))
     alerts.push(item.key + ' 尚未解决：' + item.text)
   if (report.missingTests.length) questions.push('本周变更的边界情况由哪些现有测试或人工验证覆盖？')
   if (!questions.length) questions.push('哪些成果已有可展示的验证结果，哪些还需要补证据？')
   // 本期没有计划时，完成数为 0 只代表没有已确认完成的计划。实际代码进展看提交摘要。
-  const summary = records.map(r => {
-    const items = r.commits.filter(c => ['feature', 'fix'].includes(c.category))
-    const outcomes = r.plans.filter(p => p.status === 'done').map(p => p.title)
-    return (
-      r.start +
-      ' 至 ' +
-      r.end +
-      '：' +
-      r.commits.length +
-      ' 条提交，' +
-      (r.plans.length ? '完成 ' + outcomes.length + ' 项' : '无计划可对照') +
-      (outcomes.length ? '（' + outcomes.slice(0, 3).join('；') + '）' : '') +
-      (items.length
-        ? '；' +
-          items
-            .slice(0, 3)
-            .map(c => c.subject + ' [' + c.id.slice(0, 8) + ']')
-            .join('；')
-        : '')
-    )
-  })
+  const summary = records.map(summarizeWeek)
   // 对外限制备忘和追问的数量，避免组会材料过长；本期原始快照单独返回，供后续追溯。
   return {
     snapshot,

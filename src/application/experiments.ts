@@ -1,3 +1,4 @@
+import { posix as path } from 'node:path'
 import type { FileTree, WeeklyOptions } from './contracts.js'
 import type { Experiment, Period, GitHistory, CodeContext } from '../domain/models.js'
 import { git } from '../infrastructure/git/client.js'
@@ -6,18 +7,18 @@ import { readText } from '../infrastructure/text.js'
 import { metricRows } from '../infrastructure/metric-rows.js'
 import { asRow, type RawRow, metricResult, deliveryResult } from '../domain/experiments.js'
 import { combine } from '../domain/metrics.js'
-import { posix as path } from 'node:path'
+
 const summaryName = /(?:^|\/)verification\.json$/i
 const metricsName = /(?:^|\/)weekly-experiments\.(csv|json|jsonl|log)$/i
-export const defaultStrategies = { metric: metricResult, delivery: deliveryResult }
 const maxRows = 60
 export async function collectExperiments(
   report: GitHistory & CodeContext,
   snapshot: FileTree,
   period: Period,
   options: WeeklyOptions,
-  strategies = defaultStrategies,
 ) {
+  // 只替换调用方指定的判定器。DSH 参数没有此选项，文件内容也不能注册规则。
+  const { metric = metricResult, delivery = deliveryResult } = options.experimentStrategies ?? {}
   const { signal, experimentFiles = [] } = options
   const { repository, warnings, modifiedFiles } = report
   if (
@@ -51,7 +52,7 @@ export async function collectExperiments(
     for (const { row, line } of rows) {
       if (result.length >= maxRows) break
       try {
-        result.push({ ...strategies.metric(row, file, line, period), origin })
+        result.push({ ...metric(row, file, line, period), origin })
       } catch {
         warnings.push(file + ' 记录 ' + line + ' 的场景或批次无效。')
       }
@@ -103,7 +104,7 @@ export async function collectExperiments(
         }
         try {
           result.push({
-            ...strategies.delivery(row, summary, data, file, detail, index + 1, period),
+            ...delivery(row, summary, data, file, detail, index + 1, period),
             origin: tip,
           })
         } catch {

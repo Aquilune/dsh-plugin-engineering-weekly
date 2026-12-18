@@ -1,5 +1,14 @@
+import path from 'node:path'
+import { createHash, randomUUID } from 'node:crypto'
+import { lstat, readFile, realpath } from 'node:fs/promises'
 import type { Host, Execution } from './host.js'
 import { hasCode } from '../shared/errors.js'
+import { replayFacts } from '../domain/facts.js'
+import { git } from '../infrastructure/git/client.js'
+import { isEdit, workspace, workingDir } from './workspace.js'
+import { JsonMemoryRepository } from '../infrastructure/memory/history.js'
+import { storeJSON } from '../infrastructure/memory/storage.js'
+
 type State = NonNullable<Awaited<ReturnType<typeof prepare>>>
 interface ReviewOptions {
   agentTool?: string | false
@@ -11,25 +20,16 @@ interface ReviewInfo {
   past: string[]
   scope: string
 }
-import type { Fact } from '../domain/models.js'
 /**
  * 自动评审入口：监听 DSH 单文件编辑，先取样，成功后复查，再将建议追加到工具结果。
  * 建议先读底部 apply 的两个事件，随后按 prepare → capture → review → dispatchReview 跟读。
  * 这里只观察 DSH 能识别的工具调用，不是一直监听硬盘的文件系统服务。
  */
 
-import path from 'node:path'
-import { createHash, randomUUID } from 'node:crypto'
-import { lstat, readFile, realpath } from 'node:fs/promises'
-import { git } from '../infrastructure/git/client.js'
-import { isEdit, workspace, workingDir } from './workspace.js'
-import { JsonMemoryRepository } from '../infrastructure/memory/history.js'
-import { storeJSON } from '../infrastructure/memory/storage.js'
-
 export const name = 'code-review-assistant'
 export const inject = ['tools']
 const digest = (text: string) => createHash('sha256').update(text).digest('hex')
-// 这里按文件后缀决定能否做文本级检查，范围比 changes.js 中 JS/TS 语法树分析更宽。
+// 这里按文件后缀决定能否做文本级检查，范围比 changes.ts 中 JS/TS 语法树分析更宽。
 const eligible = /\.(?:[cm]?[jt]sx?|py|java|kt|go|rs|cpp|cs|h|c|php|rb|vue|svelte)$/i
 // 用相对路径判断文件是否位于根目录内，避免把形似相同前缀的其他目录当作子目录。
 const inRepo = (root: string, file: string) => {
@@ -151,21 +151,14 @@ async function review(ctx: Host, exec: Execution, state: State, config: ReviewOp
   const date = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)
   const history = await new JsonMemoryRepository(dir).load({ start: date, end: date }, [], exec.signal)
   // 按时间重放历史备忘：已解决的问题从提醒中移除。设计决策、历史缺陷等也可能是项目级资料。
-  const facts = new Map<string, Fact>()
-  for (const week of [...history.prior, ...(history.same ? [history.same] : [])]) {
-    for (const event of week.events) {
-      if (event.kind === '已解决') facts.delete('未解决:' + event.key)
-      if (
-        event.kind === '未解决' ||
-        event.kind === '设计决策' ||
-        event.kind === '历史缺陷' ||
-        event.key === relative ||
-        event.text.includes(relative)
-      )
-        facts.set(event.kind + ':' + event.key, event)
-    }
-  }
-  const past = [...facts.values()].slice(-5).map(f => f.kind + ' ' + f.key + '：' + f.text)
+  const facts = replayFacts(
+    [...history.prior, ...(history.same ? [history.same] : [])],
+    event =>
+      ['未解决', '设计决策', '历史缺陷'].includes(event.kind) ||
+      event.key === relative ||
+      event.text.includes(relative),
+  )
+  const past = facts.slice(-5).map(f => f.kind + ' ' + f.key + '：' + f.text)
   // 只持久化工具、路径、前后摘要及检查提示等信息。摘要能帮助对比版本，无法还原源码。
   const record = {
     time,

@@ -1,5 +1,5 @@
-import { type RawRow, asRow } from '../domain/experiments.js'
 import { parse } from 'csv-parse/sync'
+import { type RawRow, asRow } from '../domain/experiments.js'
 
 // JSON、CSV、逐行 JSON 日志共享数值判定，禁止将空值、布尔值等隐式转换为 0。
 export function metricRows(source: string, raw: string): { row: RawRow; line: number }[] {

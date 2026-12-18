@@ -8,6 +8,7 @@ import type {
   AssessedPlan,
   Experiment,
 } from './models.js'
+
 const outcomes: Record<string, Outcome> = { 验收通过: 'passed', 验收失败: 'failed', 验收受阻: 'blocked' }
 // 例：“验收失败 #42/empty：返回 500”。三个捕获组为结论、目标计划或工单、验收项编号。
 // 冒号后必须有实际说明，只有标签的笔记不能作为证据。

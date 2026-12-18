@@ -1,5 +1,6 @@
 import { offset } from './period.js'
 import type { Snapshot, PlanDefinition, TimelineEntry } from './models.js'
+
 // P1 会因重排而改变。仅在两期都唯一时按单工单号追踪改名，其他情况按完整标题。
 const byTitle = (plan: PlanDefinition) => plan.title.normalize().trim().replace(/\s+/g, ' ')
 export function samePlan(plan: PlanDefinition, other: PlanDefinition) {

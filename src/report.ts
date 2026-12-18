@@ -1,11 +1,13 @@
 import { argumentError } from './shared/errors.js'
 import { planStates, acceptanceStates } from './domain/models.js'
 import type { WeeklyOptions } from './application/contracts.js'
-export type { WeeklyOptions, LanguageAdapter } from './application/contracts.js'
-export type { Report } from './domain/models.js'
 import type { Report, TimelineEntry } from './domain/models.js'
 import { buildWeeklyReport } from './application/weekly.js'
 import { renderMarkdown } from './presentation/markdown.js'
+
+export { metricResult, deliveryResult } from './domain/experiments.js'
+export type { WeeklyOptions, LanguageAdapter, ExperimentStrategies } from './application/contracts.js'
+export type { Report } from './domain/models.js'
 export { WeeklyError } from './shared/errors.js'
 // 仅公开接口沿用 v0.4 的字符串轨迹。领域层和 Markdown 渲染器始终使用结构化节点。
 function mapTimeline<A, B>(report: Report<A>, convert: (entry: A) => B): Report<B> {

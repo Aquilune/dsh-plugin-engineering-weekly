@@ -1,5 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { weeklyReport, evidenceLookup } from './presentation/tools.js'
+
 export const name = 'engineering-weekly'
 // Cordis 通过 inject 声明插件依赖的服务，apply 再使用注入的 ctx.tools。
 export const inject = ['tools']

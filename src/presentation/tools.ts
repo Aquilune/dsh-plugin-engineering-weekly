@@ -1,8 +1,15 @@
+import { defineTool, ToolArgsError } from '@deepseek-ai/dsh-tools'
+import { HarnessError } from '@deepseek-ai/dsh-llm'
 import { weeklyParameters, outputSchema, lookupParameters, lookupSchema } from './schema.js'
 import { lookupEvidence } from '../application/lookup.js'
 import { collectWeeklyProgress, renderWeeklyMarkdown, WeeklyError } from '../report.js'
-import { defineTool, ToolArgsError } from '@deepseek-ai/dsh-tools'
-import { HarnessError } from '@deepseek-ai/dsh-llm'
+
+// 参数错误允许调用方改参重试，其他已知业务错误保留稳定错误码和原始原因。
+function throwToolError(error: unknown): never {
+  if (!(error instanceof WeeklyError)) throw error
+  if (error.code === 'INVALID_ARGUMENT') throw new ToolArgsError([error.message])
+  throw new HarnessError(error.message, 'ENGINEERING_WEEKLY_' + error.code, { cause: error })
+}
 
 // defineTool 描述“如何被调用”。工具描述和参数面向调用者，具体业务规则在下游模块执行。
 export const weeklyReport = defineTool({
@@ -37,11 +44,7 @@ export const weeklyReport = defineTool({
         signal: exec.signal,
       })
     } catch (error) {
-      // 只翻译已知业务异常。参数错误允许调用方改参重试；环境或读取错误则附带稳定的错误码。
-      if (!(error instanceof WeeklyError)) throw error
-      if (error instanceof WeeklyError && error.code === 'INVALID_ARGUMENT')
-        throw new ToolArgsError([error.message])
-      throw new HarnessError(error.message, 'ENGINEERING_WEEKLY_' + error.code, { cause: error })
+      throwToolError(error)
     }
   },
   // 工具卡片展示日期和项目路径，真正的周报内容由上面的 output.render 生成。
@@ -89,9 +92,7 @@ export const evidenceLookup = defineTool({
         signal: exec.signal,
       })
     } catch (error) {
-      if (error instanceof WeeklyError && error.code === 'INVALID_ARGUMENT')
-        throw new ToolArgsError([error.message])
-      throw error
+      throwToolError(error)
     }
   },
 })

@@ -1,4 +1,5 @@
 import type { Category, Commit, Plan, WorkItem } from './models.js'
+
 const commonTypes: Record<string, Category> = {
   feat: 'feature',
   fix: 'fix',

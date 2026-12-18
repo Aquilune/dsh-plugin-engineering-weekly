@@ -62,7 +62,7 @@ try {
   git(['commit', '-qm', 'feat: shipping #12'])
   let counter = 0,
     pushes = 0
-  // 旧版 DSH 直接接收一条调用及参数对象，对照 test/weekly.test.js 中新版的批量接口。
+  // 旧版 DSH 直接接收一条调用及参数对象，对照 test/integration/weekly.test.js 中新版的批量接口。
   const run = (name, args) =>
     ctx.tools.execute({
       name,

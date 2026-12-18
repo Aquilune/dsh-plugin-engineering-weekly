@@ -1,11 +1,11 @@
 import type { Host, Execution } from './host.js'
+import { git } from '../infrastructure/git/client.js'
+import { shells, isEdit, workspace, snapshot, workingDir } from './workspace.js'
+
 /**
  * Git 操作约束插件。阅读时沿三个 DSH 事件走一遍：先决定是否允许，再记录执行前状态，
  * 最后检查工具结果。这里负责判断和反馈，实际命令仍由 DSH 原有工具执行。
  */
-
-import { git } from '../infrastructure/git/client.js'
-import { shells, isEdit, workspace, snapshot, workingDir } from './workspace.js'
 
 export const name = 'git-guardian'
 export const inject = ['tools']

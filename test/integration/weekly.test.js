@@ -15,7 +15,7 @@ import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolsService from '@deepseek-ai/dsh-tools'
 import * as NativeExecutor from '@deepseek-ai/dsh-tool-executor-native'
 import * as plugin from '../../dist/index.js'
-import { collectWeeklyProgress, renderWeeklyMarkdown } from '../../dist/report.js'
+import { collectWeeklyProgress, renderWeeklyMarkdown, metricResult } from '../../dist/report.js'
 import { before, after } from 'node:test'
 
 // 将测试记忆隔离到临时目录。测试进程不会读取用户的真实周报历史。
@@ -191,6 +191,8 @@ test('DSH consolidates issues from trailers and requires all acceptance criteria
   })
   assert.equal(result.isError, false, JSON.stringify(result))
   const { plans, workItems, warnings } = result.value
+  assert.deepEqual(result.value.briefing.tasks[0].timeline, [times.end + ' pending_confirmation/failed'])
+  assert.match(renderWeeklyMarkdown(JSON.parse(JSON.stringify(result.value))), /待确认 · 验收失败/)
   const byTicket = Object.fromEntries(workItems.map(item => [item.id, item]))
   assert.deepEqual(byTicket['#42'].commitIds.slice().sort(), [feature, testCommit].sort())
   assert.deepEqual(byTicket['#42'].planIds, ['P1'])
@@ -403,7 +405,7 @@ test('新语言可单独注入；笔记冲突、过期实验与重复批次不�
     threshold: 10,
   }
   const notes = '绑定实验 P1/load：s@sample'
-  const run = async (rows, note = notes) => {
+  const run = async (rows, note = notes, experimentStrategies) => {
     await writeFile(path.join(repository, 'extra.json'), JSON.stringify(rows))
     return collectWeeklyProgress({
       repository,
@@ -412,6 +414,7 @@ test('新语言可单独注入；笔记冲突、过期实验与重复批次不�
       previousReport: 'plan.md',
       notes: note,
       experimentFiles: ['extra.json'],
+      experimentStrategies,
       languageAdapters: [
         {
           name: 'Lab',
@@ -425,6 +428,13 @@ test('新语言可单独注入；笔记冲突、过期实验与重复批次不�
   assert.deepEqual(ok.changedFunctions, ['sample.lab::entry'])
   assert.equal(ok.experiments.length, 1)
   assert.equal(ok.plans[0].status, 'done')
+  // 校内验收要求至少 20 qps，原始文件只要求 10。覆盖后既要改变实验结果，也要阻止结项。
+  const strict = await run([metric], notes, {
+    metric: (row, ...rest) => metricResult({ ...row, threshold: 20 }, ...rest),
+  })
+  assert.equal(strict.experiments[0].status, 'failed')
+  assert.equal(strict.plans[0].acceptanceStatus, 'failed')
+  assert.equal(strict.plans[0].status, 'pending_confirmation')
   assert.equal((await run([metric], '普通笔记')).plans[0].acceptanceStatus, 'unverified')
   assert.equal(
     (await run([metric], notes + '\n验收失败 P1/load：复核失败')).plans[0].acceptanceStatus,

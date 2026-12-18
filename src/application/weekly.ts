@@ -1,4 +1,5 @@
-import type { Report, HistoryTimeline } from '../domain/models.js'
+import path from 'node:path'
+import { memoryModes, type Report, type HistoryTimeline } from '../domain/models.js'
 import { WeeklyError, ensureActive } from '../shared/errors.js'
 import { readCommits } from '../infrastructure/git/commits.js'
 import { readPeriod } from '../domain/period.js'
@@ -12,7 +13,7 @@ import { buildBriefing } from '../domain/briefing.js'
 import { carriedPlans } from '../domain/snapshot.js'
 import { openMemory } from '../infrastructure/memory/history.js'
 import type { WeeklyOptions, OpenMemory } from './contracts.js'
-import path from 'node:path'
+
 /**
  * DSH、演示脚本和测试共用的入口。repository、start、end 确定取材范围。
  * 读取本地 Git 和可选资料，auto 模式还会保存本期快照。
@@ -26,7 +27,7 @@ export async function buildWeeklyReport(
   if (typeof directory !== 'string' || !path.isAbsolute(directory) || directory.includes('\0')) {
     throw new WeeklyError('INVALID_ARGUMENT', 'repository 必须是本地 Git 工作区的绝对路径。')
   }
-  if (!gitRef || gitRef.length > 256 || /[\r\n\0]/.test(gitRef)) {
+  if (typeof gitRef !== 'string' || !gitRef || gitRef.length > 256 || /[\r\n\0]/.test(gitRef)) {
     throw new WeeklyError('INVALID_ARGUMENT', 'git_ref 请填写有效的 Git 分支名、标签或提交号。')
   }
   // ① 校验周期，把用户传入的子目录和分支解析成仓库根目录及具体提交。
@@ -35,8 +36,7 @@ export async function buildWeeklyReport(
   // ② off 完全跳过周报记忆；preview 允许参考历史；auto 还会写回。
   // 用 Git 返回的根目录作隔离依据，同一仓库的不同子目录可以共享进度。
   const mode = options.memoryMode ?? 'auto'
-  if (!['auto', 'preview', 'off'].includes(mode))
-    throw new WeeklyError('INVALID_ARGUMENT', '无效的记忆模式。')
+  if (!memoryModes.includes(mode)) throw new WeeklyError('INVALID_ARGUMENT', '无效的记忆模式。')
   const memory = mode === 'off' ? null : await open(git.repository, gitRef, signal, options.memoryRoot)
   const history: HistoryTimeline = memory
     ? await memory.load(period, git.warnings, signal)

@@ -6,6 +6,7 @@ import {
   categories as categoryNames,
   memoryModes,
 } from '../domain/models.js'
+
 // 这些函数构造 DSH 的字段描述。展开运算符创建新对象，
 // 所以 required(string) 不会把其他共用 string 的可选字段也改成必填。
 const required = <const T extends ValueSchemaSpec>(schema: T) => ({ ...schema, required: true }) as const

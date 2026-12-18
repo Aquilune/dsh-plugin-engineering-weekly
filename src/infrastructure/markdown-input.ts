@@ -1,8 +1,9 @@
-type TextInput = { source: string; text: string }
+import { Parser, type Node } from 'commonmark'
 import type { Criterion, Plan, Note } from '../domain/models.js'
 import { argumentError } from '../shared/errors.js'
 import { ticketIds } from '../domain/commits.js'
-import { Parser, type Node } from 'commonmark'
+
+type TextInput = { source: string; text: string }
 const maxLineLength = 400
 const maxPlans = 24
 // 遍历 CommonMark 子树，将文字和行内代码拼成纯文本。只在进入节点时采集，避免重复。

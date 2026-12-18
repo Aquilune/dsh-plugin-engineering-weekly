@@ -1,9 +1,10 @@
+import { posix as path } from 'node:path'
 import type { LanguageResolver } from '../../application/contracts.js'
+
 /**
  * 静态依赖索引只记录可能的使用者。Go 以包为单位，Python 按模块解析，
  * JS/TS 按文件解析。一次读取建立逆向边，多个变更起点可以复用。
  */
-import { posix as path } from 'node:path'
 
 export const isTest = (file: string) =>
   /(?:^|\/)(?:__tests__|tests?|specs?)\/|(?:^|\/)test_[^/]+$|[._-](?:test|spec)\.[^.]+$|(?:Test|Tests)\.(?:java|cs)$/i.test(

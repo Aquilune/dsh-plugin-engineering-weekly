@@ -1,7 +1,8 @@
-import { WeeklyError, ensureActive, argumentError } from '../shared/errors.js'
 import { constants } from 'node:fs'
 import { open } from 'node:fs/promises'
 import path from 'node:path'
+import { WeeklyError, ensureActive, argumentError } from '../shared/errors.js'
+
 // 字节数限制文件读取量，行数和字符数限制最终送进周报的资料量。中文的字节数与字符数不同。
 export const maxFileBytes = 64 * 1024
 // fatal 模式让无效 UTF-8 直接报错，避免工单编号或验收描述被悄悄替换成乱码。

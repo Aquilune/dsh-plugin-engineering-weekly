@@ -1,4 +1,5 @@
 import type { PlanDefinition, HistoryTimeline, ReportData, Snapshot } from './models.js'
+
 // 跨周只带入计划定义、来源和验收标准。故意移除 status 与旧证据，由本期笔记重新判定。
 function stripPlan({ title, tickets, source, line, criteria }: PlanDefinition): PlanDefinition {
   return {

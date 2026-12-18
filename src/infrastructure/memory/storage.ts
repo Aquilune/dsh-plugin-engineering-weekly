@@ -1,8 +1,9 @@
-import { git } from '../git/client.js'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, rename, writeFile, unlink } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { git } from '../git/client.js'
+
 const hash = (value: string) => createHash('sha256').update(value).digest('hex')
 
 /**

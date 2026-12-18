@@ -1,10 +1,10 @@
+import { readFile, readdir } from 'node:fs/promises'
+import path from 'node:path'
 import type { Period, Snapshot } from '../../domain/models.js'
 import type { MemoryRepository, OpenMemory } from '../../application/contracts.js'
 import { selectHistory } from '../../domain/history.js'
 import { ensureActive, hasCode, WeeklyError } from '../../shared/errors.js'
 import { projectDir, storeJSON } from './storage.js'
-import { readFile, readdir } from 'node:fs/promises'
-import path from 'node:path'
 
 async function list(dir: string) {
   try {

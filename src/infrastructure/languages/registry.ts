@@ -1,7 +1,8 @@
+import path from 'node:path'
 import type { LanguageAdapter, LanguageResolver } from '../../application/contracts.js'
 import { parseScript } from './script.js'
 import { treeAdapter } from './tree.js'
-import path from 'node:path'
+
 // 为新语言增加一个描述项即可。graph 省略时提供函数比较，不对依赖或测试覆盖作猜测。
 type Builtin = [string, string, LanguageAdapter['parse'], LanguageAdapter['graph']?]
 const definitions: Builtin[] = [

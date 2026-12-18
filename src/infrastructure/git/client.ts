@@ -1,6 +1,7 @@
-import { WeeklyError, ensureActive, hasCode } from '../../shared/errors.js'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { WeeklyError, ensureActive, hasCode } from '../../shared/errors.js'
+
 const run = promisify(execFile)
 
 /**

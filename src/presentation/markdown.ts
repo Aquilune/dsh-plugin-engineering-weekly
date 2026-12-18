@@ -1,3 +1,4 @@
+import path from 'node:path'
 import type {
   Report,
   PlanStatus,
@@ -9,7 +10,7 @@ import type {
   WorkItem,
   ReportPlan,
 } from '../domain/models.js'
-import path from 'node:path'
+
 const categories: Record<Category, string> = {
   feature: '新增功能',
   fix: '解决的问题',
@@ -116,144 +117,123 @@ function renderDiscussion(lines: string[], plans: ReportPlan[]) {
     lines.push('## 组会待讨论', '', ...topics.map(topic => topic.text), '')
   }
 }
+function section(lines: string[], title: string, rows: string[], limit = 15) {
+  if (!rows.length) return
+  lines.push('### ' + title, '', ...rows.slice(0, limit).map(row => '- ' + plain(row)))
+  if (rows.length > limit) lines.push('- 另有 ' + (rows.length - limit) + ' 项，详见结构化结果。')
+  lines.push('')
+}
 
-/**
- * 此处只消费报告对象。调试时可反复渲染同一份数据，不会重复查询 Git 或写文件。
- * “下周计划”也是 markdown-input.ts 会解析的输入，修改标题或列表层级前要检查跨周回用测试。
- */
-export function renderMarkdown(report: Report) {
-  const {
-    period,
-    commits,
-    plans,
-    notes,
-    repository,
-    gitRef,
-    revision,
-    warnings,
-    workItems = [],
-  } = report
-  const lines = [
-    '# 软件工程周报草稿',
+function renderBriefing(lines: string[], report: Report) {
+  const { summary, alerts, questions, tasks, facts } = report.briefing
+  lines.push(
+    '## 组会简报',
     '',
-    '- 项目：' + plain(path.basename(repository)),
-    '- 周期：' + period.start + ' 至 ' + period.end + '（北京时间，含首尾日期）',
-    '- Git 范围：' +
-      plain(gitRef) +
-      (revision ? '（' + revision.slice(0, 12) + '）' : '') +
-      ' 中的非合并提交，按提交时间纳入',
+    '项目记忆：' +
+      { auto: '本期已保存到本机', off: '关闭', preview: '仅读取，不保存' }[report.memoryMode] +
+      '。',
     '',
-  ]
-  if (report.briefing) {
-    const { summary, alerts, questions, tasks, facts } = report.briefing
-    // 限制各小节的展示长度；slice 不会删掉原报告数组中的其余条目。
-    const section = (title: string, rows: string[], limit = 15) => {
-      if (!rows.length) return
-      lines.push('### ' + title, '', ...rows.slice(0, limit).map(row => '- ' + plain(row)))
-      if (rows.length > limit) lines.push('- 另有 ' + (rows.length - limit) + ' 项，详见结构化结果。')
+  )
+  section(lines, '近四周已有记录', summary, 28)
+  section(lines, '进度与风险', alerts)
+  section(lines, '导师可能追问', questions)
+  section(lines, 'DSH 编辑记录（文件级，非整份代码归属）', report.briefing.reviews)
+  section(
+    lines,
+    '任务轨迹',
+    tasks.map(
+      task =>
+        task.title +
+        '：' +
+        task.timeline
+          .map(step => {
+            const { date, status: state, acceptanceStatus: check } = step
+            return (
+              date +
+              ' ' +
+              planLabels[state] +
+              (acceptanceLabels[check] ? ' · ' + acceptanceLabels[check] : '')
+            )
+          })
+          .join(' → '),
+    ),
+  )
+  section(
+    lines,
+    '项目备忘（笔记来源）',
+    facts
+      .slice()
+      .reverse()
+      .map(f => f.date + ' ' + f.kind + ' ' + f.key + '：' + f.text),
+  )
+}
+
+function renderExperiments(lines: string[], report: Report) {
+  if (report.experiments?.length) {
+    lines.push('## 实验核验', '', '以记录中的范围、时间和阈值为准。归档提交与被测版本分别列出。', '')
+    const grouped = Map.groupBy(report.experiments, e => e.origin + '\0' + e.source)
+    for (const batch of grouped.values()) {
+      const { origin, source } = batch[0]
+      lines.push(
+        '### ' +
+          plain(source) +
+          '（' +
+          (origin === 'local' ? '本地文件' : '归档快照 ' + origin.slice(0, 12)) +
+          '）',
+        '',
+      )
+      for (const e of batch) {
+        lines.push(
+          '- **' +
+            (e.status === 'passed' ? '本轮达标' : acceptanceLabels[e.status]) +
+            '** ' +
+            plain(e.scenario + '@' + e.runId) +
+            ' · ' +
+            plain(e.reason) +
+            '（记录 ' +
+            e.line +
+            (e.detail ? '，明细 ' + plain(e.detail) : '') +
+            '）',
+        )
+        lines.push(
+          '  - ' +
+            plain(e.startedAt || '时间待核对') +
+            ' · 被测版本 ' +
+            plain(e.revision || '未注明') +
+            ' · 范围 ' +
+            plain(e.scope || '未注明') +
+            (e.conditions ? ' · 条件 ' + plain(e.conditions) : ''),
+        )
+        if (e.comparison) lines.push('  - ' + plain(e.comparison))
+      }
       lines.push('')
     }
-    lines.push(
-      '## 组会简报',
-      '',
-      '项目记忆：' +
-        { auto: '本期已保存到本机', off: '关闭', preview: '仅读取，不保存' }[report.memoryMode] +
-        '。',
-      '',
-    )
-    section('近四周已有记录', summary, 28)
-    section('进度与风险', alerts)
-    section('导师可能追问', questions)
-    section('DSH 编辑记录（文件级，非整份代码归属）', report.briefing.reviews)
-    section(
-      '任务轨迹',
-      tasks.map(
-        task =>
-          task.title +
-          '：' +
-          task.timeline
-            .map(step => {
-              const { date, status: state, acceptanceStatus: check } = step
-              return (
-                date +
-                ' ' +
-                planLabels[state] +
-                (acceptanceLabels[check] ? ' · ' + acceptanceLabels[check] : '')
-              )
-            })
-            .join(' → '),
-      ),
-    )
-    section(
-      '项目备忘（笔记来源）',
-      facts
-        .slice()
-        .reverse()
-        .map(f => f.date + ' ' + f.kind + ' ' + f.key + '：' + f.text),
-    )
-    if (report.experiments?.length) {
-      lines.push('## 实验核验', '', '以记录中的范围、时间和阈值为准。归档提交与被测版本分别列出。', '')
-      const grouped = Map.groupBy(report.experiments, e => e.origin + '\0' + e.source)
-      for (const batch of grouped.values()) {
-        const { origin, source } = batch[0]
-        lines.push(
-          '### ' +
-            plain(source) +
-            '（' +
-            (origin === 'local' ? '本地文件' : '归档快照 ' + origin.slice(0, 12)) +
-            '）',
-          '',
-        )
-        for (const e of batch) {
-          lines.push(
-            '- **' +
-              (e.status === 'passed' ? '本轮达标' : acceptanceLabels[e.status]) +
-              '** ' +
-              plain(e.scenario + '@' + e.runId) +
-              ' · ' +
-              plain(e.reason) +
-              '（记录 ' +
-              e.line +
-              (e.detail ? '，明细 ' + plain(e.detail) : '') +
-              '）',
-          )
-          lines.push(
-            '  - ' +
-              plain(e.startedAt || '时间待核对') +
-              ' · 被测版本 ' +
-              plain(e.revision || '未注明') +
-              ' · 范围 ' +
-              plain(e.scope || '未注明') +
-              (e.conditions ? ' · 条件 ' + plain(e.conditions) : ''),
-          )
-          if (e.comparison) lines.push('  - ' + plain(e.comparison))
-        }
-        lines.push('')
-      }
-    }
-    if (report.modifiedFiles.length) {
-      lines.push(
-        '## 变更与测试线索',
-        '',
-        '依赖按静态导入关系推断，候选复测文件不代表实际执行或覆盖。',
-        '',
-      )
-      const levels = { imports: '函数和依赖', functions: '函数', files: '文件' }
-      section(
-        '语言与分析范围',
-        (report.languages ?? []).map(l => l.name + ' · ' + l.files + ' 份 · ' + levels[l.level]),
-      )
-      section('变更文件', report.modifiedFiles)
-      section('变更函数', report.changedFunctions)
-      section('可能受影响的模块', report.affectedModules)
-      section(
-        '建议复测',
-        (report.impacts ?? []).filter(i => i.tests.length).map(i => i.file + ' → ' + i.tests.join('、')),
-      )
-      section('待核对测试', report.missingTests)
-    }
   }
-  renderWorkItems(lines, workItems, commits)
+}
+
+function renderImpacts(lines: string[], report: Report) {
+  if (report.modifiedFiles.length) {
+    lines.push('## 变更与测试线索', '', '依赖按静态导入关系推断，候选复测文件不代表实际执行或覆盖。', '')
+    const levels = { imports: '函数和依赖', functions: '函数', files: '文件' }
+    section(
+      lines,
+      '语言与分析范围',
+      (report.languages ?? []).map(l => l.name + ' · ' + l.files + ' 份 · ' + levels[l.level]),
+    )
+    section(lines, '变更文件', report.modifiedFiles)
+    section(lines, '变更函数', report.changedFunctions)
+    section(lines, '可能受影响的模块', report.affectedModules)
+    section(
+      lines,
+      '建议复测',
+      (report.impacts ?? []).filter(i => i.tests.length).map(i => i.file + ' → ' + i.tests.join('、')),
+    )
+    section(lines, '待核对测试', report.missingTests)
+  }
+}
+
+function renderProgress(lines: string[], report: Report) {
+  const { commits } = report
   lines.push('## 本周代码进展', '')
   if (!commits.length) lines.push('本周期没有收录 Git 提交。', '')
   if (report.tasks?.length)
@@ -277,7 +257,10 @@ export function renderMarkdown(report: Report) {
     }
     lines.push('')
   }
+}
 
+function renderPlans(lines: string[], report: Report) {
+  const { plans, notes } = report
   lines.push('## 上周计划对照', '')
   if (!plans.length) lines.push('本次没有可对照的上周计划。', '')
   // 已经放在计划或验收项下的笔记，不在补充记录里重复显示。
@@ -324,8 +307,10 @@ export function renderMarkdown(report: Report) {
   )
   if (additionalNotes.length)
     lines.push('## 本周补充记录', '', ...additionalNotes.map(note => '- ' + renderNote(note)), '')
+}
 
-  renderDiscussion(lines, plans)
+function renderNextWeek(lines: string[], report: Report) {
+  const { plans } = report
   lines.push('## 下周计划', '')
   // 只带入未完成计划和验收标准。下周要提交新的证据，因此不复制本次通过或失败记录。
   const unfinished = plans.filter(plan => plan.status !== 'done')
@@ -341,6 +326,43 @@ export function renderMarkdown(report: Report) {
   } else {
     lines.push('根据本周进展补充下一步安排。', '')
   }
+}
+
+/**
+ * 此处只消费报告对象。调试时可反复渲染同一份数据，不会重复查询 Git 或写文件。
+ * “下周计划”也是 markdown-input.ts 会解析的输入，修改标题或列表层级前要检查跨周回用测试。
+ */
+export function renderMarkdown(report: Report) {
+  const {
+    period,
+    commits,
+    plans,
+
+    repository,
+    gitRef,
+    revision,
+    warnings,
+    workItems = [],
+  } = report
+  const lines = [
+    '# 软件工程周报草稿',
+    '',
+    '- 项目：' + plain(path.basename(repository)),
+    '- 周期：' + period.start + ' 至 ' + period.end + '（北京时间，含首尾日期）',
+    '- Git 范围：' +
+      plain(gitRef) +
+      (revision ? '（' + revision.slice(0, 12) + '）' : '') +
+      ' 中的非合并提交，按提交时间纳入',
+    '',
+  ]
+  renderBriefing(lines, report)
+  renderExperiments(lines, report)
+  renderImpacts(lines, report)
+  renderWorkItems(lines, workItems, commits)
+  renderProgress(lines, report)
+  renderPlans(lines, report)
+  renderDiscussion(lines, plans)
+  renderNextWeek(lines, report)
   // 标明浅克隆、截断等取材缺口，帮助读者判断结论的适用范围。
   if (warnings.length) {
     lines.push('## 本次取材说明', '')

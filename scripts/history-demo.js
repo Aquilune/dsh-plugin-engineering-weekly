@@ -1,5 +1,5 @@
 /**
- * 四周包邮案例：运行 npm.cmd run demo:history。建议同时打开 src/infrastructure/git/changes.js 和 src/infrastructure/memory/storage.js。
+ * 四周包邮案例：运行 npm.cmd run demo:history。建议同时打开 src/domain/timeline.ts 和 src/infrastructure/memory/history.ts。
  * 同一组数据可以观察函数变动、依赖传播、验收失败、跨周受阻和最终结项。
  */
 

@@ -1,4 +1,6 @@
 import { WeeklyError } from '../shared/errors.js'
+import type { Outcome, Period, Experiment } from './models.js'
+
 export type RawRow = Record<string, unknown>
 type Observation = Omit<Experiment, 'origin'>
 export function asRow(value: unknown): RawRow {
@@ -6,7 +8,6 @@ export function asRow(value: unknown): RawRow {
   return {}
 }
 const isSequence = (a: unknown): a is number[] => Array.isArray(a) && a.every(Number.isSafeInteger)
-import type { Outcome, Period, Experiment } from './models.js'
 const id = (value: unknown): value is string =>
   typeof value === 'string' && /^[\p{L}\p{N}_.-]{1,100}$/u.test(value)
 const text = (value: unknown) =>

@@ -38,6 +38,7 @@ export default [
                 '**/infrastructure/**',
                 '**/application/**',
                 '**/presentation/**',
+                '**/plugins/**',
               ],
               message: '领域规则只能依赖模型与纯函数；请通过应用层注入外部能力。',
             },

@@ -10,8 +10,7 @@
     "noUnusedParameters": true,
     "noEmitOnError": true,
     "declaration": true,
-    "verbatimModuleSyntax": true,
-    "skipLibCheck": true
+    "verbatimModuleSyntax": true
   },
   "include": ["src/**/*.ts"]
 }

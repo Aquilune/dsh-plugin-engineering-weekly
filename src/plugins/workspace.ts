@@ -1,14 +1,14 @@
+import path from 'node:path'
+import { randomUUID } from 'node:crypto'
 import type { Host, Execution } from './host.js'
 import { hasCode } from '../shared/errors.js'
+import { git } from '../infrastructure/git/client.js'
+import { projectDir, storeJSON } from '../infrastructure/memory/storage.js'
+
 /**
  * 两个事件插件共享的工作区适配层。把 DSH 的工具名、会话目录、文件路径转换成
  * Git 仓库根目录和本地记录目录，让不同插件能指向同一个项目。
  */
-
-import path from 'node:path'
-import { git } from '../infrastructure/git/client.js'
-import { projectDir, storeJSON } from '../infrastructure/memory/storage.js'
-import { randomUUID } from 'node:crypto'
 
 // 只识别列出的命令工具。工具名单独维护，便于核对 DSH 版本或扩展的命名差异。
 export const shells = new Set([
@@ -20,7 +20,7 @@ export const shells = new Set([
   'terminal_send',
 ])
 // 判断工具是否可能写文件。str_replace_editor 同时提供查看功能，所以先排除 view。
-// 实际内容是否变化留给 review.js 比较编辑前后的摘要。
+// 实际内容是否变化留给 review.ts 比较编辑前后的摘要。
 export function isEdit(exec: Execution) {
   return (
     ['edit', 'write', 'apply_patch', 'write_file', 'edit_file'].includes(exec.name) ||

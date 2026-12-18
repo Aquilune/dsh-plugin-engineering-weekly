@@ -1,4 +1,5 @@
 import type { PlanStatus, AssessedPlan, Commit, Note, ReportPlan } from './models.js'
+
 const planStatuses: Record<string, PlanStatus> = {
   完成: 'done',
   已完成: 'done',
@@ -26,7 +27,7 @@ function planStatus(plan: AssessedPlan, statuses: Set<PlanStatus>, warnings: str
   return 'pending_confirmation'
 }
 
-// 区分“进度笔记”和“验收笔记”：前者用 P1 等编号标记进度，后者已由 acceptance.js 核对。
+// 区分“进度笔记”和“验收笔记”：前者用 P1 等编号标记进度，后者已由 acceptance.ts 核对。
 export function comparePlans(
   plans: AssessedPlan[],
   commits: Commit[],

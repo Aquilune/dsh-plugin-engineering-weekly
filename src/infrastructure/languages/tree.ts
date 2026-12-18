@@ -1,6 +1,6 @@
+import { fileURLToPath } from 'node:url'
 import type { Language, Node } from 'web-tree-sitter'
 import { WeeklyError } from '../../shared/errors.js'
-import { fileURLToPath } from 'node:url'
 
 // 每门语言只加载一次语法表。每次解析创建独立解析器，提取文本后及时释放原生树。
 const grammars = new Map<string, Promise<Language>>()

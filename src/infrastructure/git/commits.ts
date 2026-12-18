@@ -1,8 +1,8 @@
+import path from 'node:path'
 import type { Period, GitHistory, Commit } from '../../domain/models.js'
 import { git } from './client.js'
 import { WeeklyError, hasCode } from '../../shared/errors.js'
 import { classify, ticketIds } from '../../domain/commits.js'
-import path from 'node:path'
 
 const maxCommits = 80
 const maxSubjectLength = 300

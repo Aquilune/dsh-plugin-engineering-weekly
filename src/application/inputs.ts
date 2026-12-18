@@ -1,15 +1,16 @@
 import type { WeeklyOptions } from './contracts.js'
-type InputOptions = Pick<WeeklyOptions, 'previousReport' | 'notesFile' | 'notes' | 'signal'> & {
-  carried?: PlanDefinition[]
-  savedNotes?: Note[]
-  experiments?: Experiment[]
-}
 import type { Commit, PlanDefinition, Note, Experiment } from '../domain/models.js'
 import { maxFileBytes, readText } from '../infrastructure/text.js'
 import { argumentError } from '../shared/errors.js'
 import { collectPlans, collectNotes } from '../infrastructure/markdown-input.js'
 import { comparePlans } from '../domain/plans.js'
 import { assessAcceptance } from '../domain/acceptance.js'
+
+type InputOptions = Pick<WeeklyOptions, 'previousReport' | 'notesFile' | 'notes' | 'signal'> & {
+  carried?: PlanDefinition[]
+  savedNotes?: Note[]
+  experiments?: Experiment[]
+}
 /**
  * 读取、解析、核对的汇合点。先把计划和笔记整理成数组，再逐项验收，最后确定计划状态。
  * 返回的计划同时携带验收证据、进度笔记和关联提交，便于解释结果。
