@@ -46,7 +46,7 @@
 
 ## 接入新的解析器
 
-在 [languages.js](../src/languages.js) 增加描述项，或从自己的 JS 调用方为单次报告传入适配器。以下是教学语言的最小样例，每行声明一条规则。
+在 [语言注册表](../src/infrastructure/languages/registry.ts) 增加描述项，或从自己的 JS 调用方为单次报告传入适配器。以下是教学语言的最小样例，每行声明一条规则。
 
 ~~~js
 import { collectWeeklyProgress } from 'dsh-plugin-engineering-weekly/report'
@@ -69,7 +69,37 @@ const report = await collectWeeklyProgress({
 console.log(report.changedFunctions)
 ~~~
 
-真实语言建议使用语法树。若导入语义不同，在 [dependencies.js](../src/dependencies.js) 为新语言族增加解析规则，再声明 graph。扩展名重复会报错。桌面版使用随包内置的适配器，不会自动加载被分析仓库中的脚本。新增实验格式则在 [evidence.js](../src/evidence.js) 接入读取器，将结果传入 [experiments.js](../src/experiments.js) 的领域规则，复用计划、历史和报告模块。
+真实语言建议使用语法树。若导入语义不同，在 [依赖图](../src/infrastructure/languages/dependencies.ts) 为新语言族增加解析规则，再声明 graph。扩展名重复会报错。桌面版使用随包内置的适配器，不会自动加载被分析仓库中的脚本。新增实验格式则在 [实验收集流程](../src/application/experiments.ts) 接入读取器，将结果传入 [实验判定](../src/domain/experiments.ts) 的领域规则，复用计划、历史和报告模块。
+
+## 单次报告采用项目自己的验收规则
+
+以下代码在调用插件的 Node.js 程序中运行。假设当前 Git 仓库有一份 `extra.json`，含场景 `s`、指标 `rate`、单位 `qps`、比较符 `>=` 和数值型阈值。实验室约定该场景最低为 20 qps，原始门槛更高时仍以原值为准。
+
+~~~js
+import { collectWeeklyProgress, metricResult } from 'dsh-plugin-engineering-weekly/report'
+
+const report = await collectWeeklyProgress({
+  repository: process.cwd(),
+  start: '2026-12-07', end: '2026-12-13',
+  memoryMode: 'preview',
+  experimentFiles: ['extra.json'],
+  experimentStrategies: {
+    metric(row, source, line, period) {
+      const target = row.case === 's' && row.metric === 'rate' &&
+        row.unit === 'qps' && row.op === '>=' && typeof row.threshold === 'number'
+      const input = target ? { ...row, threshold: Math.max(20, row.threshold) } : row
+      return metricResult(input, source, line, period)
+    }
+  }
+})
+console.log(report.experiments)
+~~~
+
+这里复用原有的时间、批次与数值校验。`metric` 处理通用指标，`delivery` 处理消息交付；只覆盖前者时后者照常生效。若源文件声明的 `success` 和复核结果相反，仍报告冲突。规则只影响本次调用；已有归档不会自动重算。DSH 对话参数不接受函数。对照[集成测试](../test/integration/weekly.test.js)的 `strict` 用例，观察 15 qps 如何从达标变成失败，以及绑定该实验的计划为何转为待确认。
+
+## 替换历史存储
+
+这是源码级扩展点。实现 [MemoryRepository](../src/application/contracts.ts) 的 `load` 与 `save`，将返回该实例的异步工厂作为第二个参数传给 `buildWeeklyReport` 和 `lookupEvidence`。默认 [JSON 仓储](../src/infrastructure/memory/history.ts) 按项目和引用分区；测试时可按同一分区复用一个 [内存仓储](../src/infrastructure/memory/in-memory.ts)。两者都复用 [selectHistory](../src/domain/history.ts)，避免截止日和重叠周期处理出现差异。新实现应通过[仓储合约测试](../test/integration/memory.test.js)中相同的读写场景。
 
 ## 组会追问
 

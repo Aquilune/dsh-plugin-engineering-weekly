@@ -1,6 +1,6 @@
 # 工程科研周报
 
-**DeepSeek Harness（DSH）插件 · `dsh-plugin-engineering-weekly` · v0.4.0**
+**DeepSeek Harness（DSH）插件 · `dsh-plugin-engineering-weekly` · v0.5.0**
 
 每周组会前，把本地 Git 提交、上周计划、本周笔记和实验记录整理成一份有出处的 Markdown 周报。组会上需要解释某个结论时，可以再按工单、提交号或实验批次查找已归档的依据。
 
@@ -41,7 +41,7 @@ start_date=2026-12-07，end_date=2026-12-13，memory_mode=preview。
 **已有安装包**时，按实际位置调整第一行路径。命令把插件添加到桌面配置，安装后按 DSH 提示重新加载，并新开对话。Web 配置可将 `desktop` 改为 `web`。
 
 ~~~powershell
-$weeklyArchive = (Resolve-Path -LiteralPath '.\release\dsh-plugin-engineering-weekly-0.4.0.tgz').Path
+$weeklyArchive = (Resolve-Path -LiteralPath '.\release\dsh-plugin-engineering-weekly-0.5.0.tgz').Path
 dsh plugin --profile desktop add $weeklyArchive --registry=https://registry.npmjs.org/
 ~~~
 
@@ -60,6 +60,22 @@ npm.cmd run demo
 | `npm.cmd run demo:history` | `output/history-demo.md` | 99 元包邮边界问题连续三周未结，第四周复测通过 |
 
 脚本会在 `output/` 新建独立的演示仓库。跨周演示会为示例仓库保存本地历史。需要自行构建安装包时运行 `npm.cmd run pack:release`，再按上面的安装步骤选择 `release/` 中的周报包。源码还可打包[编辑评审与 Git 操作约束](docs/WORKFLOW.md)，这两个插件单独安装。
+
+## 阅读与开发源码
+
+源码采用严格 TypeScript。看一次调用，从 [DSH 工具注册](src/index.ts) 到 [参数转换](src/presentation/tools.ts)，再看 [周报主流程](src/application/weekly.ts)。要解释 #42 为什么没结项，直接比较 [逐项验收](src/domain/acceptance.ts) 和 [计划状态](src/domain/plans.ts) 的输入。完整路径见[架构导读](docs/ARCHITECTURE.md)。
+
+安装依赖后可在根目录逐项检查：
+
+~~~powershell
+npm.cmd run typecheck
+npm.cmd run lint
+npm.cmd run format:check
+npm.cmd test
+npm.cmd run pack:release
+~~~
+
+`npm.cmd run build` 将 `src/` 编译为 `dist/` 下的 JavaScript 和类型声明。测试、演示及打包命令都会先构建。需要统一格式时执行 `npm.cmd run format`。程序调用保留 `dsh-plugin-engineering-weekly/report` 入口，可按项目[替换语言适配器或实验规则](docs/EXTENDING.md)。
 
 ## 每周如何使用
 
@@ -112,7 +128,7 @@ npm.cmd run demo
 
 确认资料齐全后，用相同的输入将 `memory_mode` 改为 `auto` 再生成一次。插件按仓库根目录和 Git 引用在本机保存 JSON 快照，默认目录为 `~/.dsh-engineering`，可通过 `DSH_ENGINEERING_HOME` 指定。DSH 会把周报内容提供给对话模型，包括提交标题、文件名、函数名、实验摘要、计划和笔记。
 
-同一周期再次生成会更新原快照。没有提供新计划或笔记时可复用已存笔记。重新传入计划或笔记时，请同时提供完整的本期记录。额外指定的本地实验文件也需要再次传入。
+普通笔记列表最多显示 40 条，全部解析出的笔记都参与验收和归档。`auto` 模式下，同一周期再次生成会更新原快照。没有提供新计划或笔记时可复用已存笔记。重新传入计划或笔记时，请同时提供完整的本期记录。额外指定的本地实验文件也需要再次传入。
 
 `engineering_weekly_evidence` 只检索已归档的实验、计划、笔记和提交。传入相同的 `repository` 和 `git_ref`、截止日期 `as_of` 和单个关键词 `query`。只查截止日及之前已结束的周期，最多返回 20 条匹配结果。例如在完成分词演示后，可以查询 `tokenize@`。
 

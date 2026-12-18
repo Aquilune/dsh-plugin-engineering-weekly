@@ -7,9 +7,9 @@
 在源码根目录执行 npm.cmd ci --ignore-scripts、npm.cmd test、npm.cmd run pack:release，随后按需选用下列命令。安装包在 release 下。每次安装完成后按桌面插件页提示重载，开启新对话。停用时在桌面插件页禁用对应组件并重载。
 
 ~~~powershell
-dsh plugin --profile desktop add (Resolve-Path .\release\dsh-plugin-engineering-weekly-0.3.0.tgz).Path
-dsh plugin --profile desktop add (Resolve-Path .\release\dsh-plugin-code-review-assistant-0.1.0.tgz).Path
-dsh plugin --profile desktop add (Resolve-Path .\release\dsh-plugin-git-guardian-0.1.0.tgz).Path
+dsh plugin --profile desktop add (Resolve-Path .\release\dsh-plugin-engineering-weekly-0.5.0.tgz).Path
+dsh plugin --profile desktop add (Resolve-Path .\release\dsh-plugin-code-review-assistant-0.2.0.tgz).Path
+dsh plugin --profile desktop add (Resolve-Path .\release\dsh-plugin-git-guardian-0.2.0.tgz).Path
 ~~~
 
 ## 代码评审助手
@@ -28,6 +28,6 @@ dsh plugin --profile desktop add (Resolve-Path .\release\dsh-plugin-git-guardian
 
 执行编辑和受支持的命令工具前，在可识别的本地 Git 工作区尽力记录 HEAD、分支、git status --short 和工具名，不含文件内容，不能用于还原工程。非 Git 目录、无法访问的目录或写入失败时可能没有快照。历史目录位于用户目录下 .dsh-engineering/<仓库分支散列>/，其中 snapshots 存放状态、reviews 存放编辑摘要；可用绝对路径环境变量 DSH_ENGINEERING_HOME 更改根目录。各组件独立写入，周报的 off 模式只控制周报自己的读写。停止相关组件后可以删除对应目录清除记忆。
 
-在源码中运行 node --test test/workflow.test.js。测试向真实 DSH 工具服务注册模拟 pwsh 和 edit 工具，使用本地临时仓库，验证主分支提交、目标不明确的提交、未确认推送及合并无法到达工具体，开发分支提交到达工具体，失败检查附加提示。不会执行真实推送。
+在源码根目录先执行 `npm.cmd run build`，再运行 `node --test test/e2e/workflow.test.js`。测试向真实 DSH 工具服务注册模拟 pwsh 和 edit 工具，使用本地临时仓库，验证主分支提交、目标不明确的提交、未确认推送及合并无法到达工具体，开发分支提交到达工具体，失败检查附加提示。不会执行真实推送。
 
 作用范围是 DSH 已识别的常见工具与命令文本。它不是系统级 Git hook，无法统一管控 IDE、外部终端、脚本内部操作、别名和动态拼接命令；复杂命令可能误判。仓库服务端的分支保护仍独立生效。
