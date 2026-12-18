@@ -104,7 +104,7 @@ npm.cmd run demo
 
 ### 3. 读懂实验和代码分析
 
-- **实验数据**来自本期 Git 变更中的 `weekly-experiments.csv`、`weekly-experiments.json`、`weekly-experiments.jsonl` 或逐行 JSON 的 `weekly-experiments.log`。插件也能核对特定格式的 `verification.json` 消息交付汇总和场景明细。跨周比较要求场景、指标、单位、范围和非空实验条件一致。数据格式见 [CSV 样例](examples/weekly-experiments.csv)和[接入指南](docs/EXTENDING.md)。
+- **实验数据**来自本期 Git 变更中的 `weekly-experiments.csv`、`weekly-experiments.json`、`weekly-experiments.jsonl` 或逐行 JSON 的 `weekly-experiments.log`。插件也能核对特定格式的 `verification.json` 消息交付汇总和场景明细。跨周比较要求场景、指标、单位、范围和实验条件一致，且范围和条件均须填写。数据格式见 [CSV 样例](examples/weekly-experiments.csv)和[接入指南](docs/EXTENDING.md)。
 - **代码分析的深度取决于语言。** JavaScript、TypeScript、Python、Go 支持函数变更分析、静态依赖推断及复测推荐。Java、C、C++、C#、Ruby、Rust 支持函数或方法识别。其他格式保留文件级变更，仍可核对实验与计划。动态调用、跨服务请求和生成代码可能遗漏。
 - **结论限于已有资料。** 插件不运行项目的构建、测试或实验。复测建议不能证明实际覆盖率。归档实验文件的 Git 提交与实验实际测试的版本分开记录，缺失被测版本时应在汇报中说明。
 

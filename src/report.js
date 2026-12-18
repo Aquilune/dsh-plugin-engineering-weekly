@@ -58,7 +58,11 @@ export async function collectWeeklyProgress(options) {
     try { await storeJSON(history.file, snapshot) }
     catch (cause) { throw new WeeklyError('MEMORY_FAILED', '无法保存周报记忆，请检查本地目录或选择 preview。', { cause }) }
   }
-  return { ...report, briefing, memoryMode: mode }
+  const maxDisplayedNotes = 40
+  if (notes.length > maxDisplayedNotes) {
+    report.warnings.push('普通笔记只展示前 40 行，验收及历史记录使用全部笔记。')
+  }
+  return { ...report, notes: notes.slice(0, maxDisplayedNotes), briefing, memoryMode: mode }
 }
 
 const categories = {

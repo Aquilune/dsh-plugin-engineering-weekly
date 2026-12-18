@@ -12,7 +12,6 @@ import { assessAcceptance, ticketIds } from './acceptance.js'
 
 // 字节数限制文件读取量，行数和字符数限制最终送进周报的资料量。中文的字节数与字符数不同。
 const maxFileBytes = 64 * 1024
-const maxNoteLines = 40
 const maxLineLength = 400
 const maxPlans = 24
 // fatal 模式让无效 UTF-8 直接报错，避免工单编号或验收描述被悄悄替换成乱码。
@@ -172,15 +171,13 @@ function shorten(text) {
 }
 
 // 按来源先后合并非空行。原始行号在过滤空行前确定，因此报告中的定位与文件一致。
-function collectNotes(sources, warnings) {
+function collectNotes(sources) {
   const rows = sources.filter(Boolean).flatMap(({ source, text }) => text.split(/\r?\n/).flatMap((line, index) => {
     const content = line.trim()
     return content ? [{ source, line: index + 1, text: content }] : []
   }))
-  if (rows.length > maxNoteLines) warnings.push('本周笔记超过 40 行，只收录前 40 个非空行，会话补充优先。')
-  const visible = rows.slice(0, maxNoteLines)
-  if (visible.some(row => row.text.length > maxLineLength)) warnings.push('部分较长的笔记已截短。')
-  return visible.map(row => ({ ...row, text: shorten(row.text) }))
+  // 只有展示可以截断；快照和本期验收都必须看到完整证据。
+  return rows
 }
 
 const planStatuses = { 完成: 'done', 已完成: 'done', 进行中: 'in_progress', 受阻: 'blocked', 待确认: 'pending_confirmation' }
@@ -252,6 +249,6 @@ export async function readWeeklyInputs(repository, options, commits, warnings) {
   const inlineNotes = options.notes ? { source: '会话笔记', text: options.notes } : null
   // 同周期原样重跑才复用已存笔记。传入新笔记或计划时重新计算，避免将旧证据套在新编号上。
   const notes = !inlineNotes && !fileNotes && !previous && options.savedNotes
-    ? options.savedNotes : collectNotes([inlineNotes, fileNotes], warnings)
+    ? options.savedNotes : collectNotes([inlineNotes, fileNotes])
   return { plans: comparePlans(assessAcceptance(plans, notes, warnings, options.experiments), commits, notes, warnings), notes }
 }

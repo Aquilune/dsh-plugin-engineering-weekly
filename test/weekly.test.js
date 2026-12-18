@@ -227,7 +227,7 @@ test('混合语言、历史快照、显式实验绑定、跨周比较和 DSH 追
     'other.lab':'proc special',
   }
   for (const [file,source] of Object.entries(examples)) await put(file,source)
-  await put('weekly-experiments.csv','case,run_id,started_at,metric,value,unit,op,threshold,conditions\nload,r1,2026-12-10T05:30:00Z,rate,80,qps,>=,70,"4 cores, 1k"\n')
+  await put('weekly-experiments.csv','case,run_id,started_at,metric,value,unit,op,threshold,conditions,scope\nload,r1,2026-12-10T05:30:00Z,rate,80,qps,>=,70,"4 cores, 1k",接口\n')
   git(repository,['add','.'])
   commit(repository,'修复精度并新增计算接口 #81','2026-12-10T06:00:00Z')
   await put('lib.py','def future(): return 0')
@@ -254,7 +254,7 @@ test('混合语言、历史快照、显式实验绑定、跨周比较和 DSH 追
   assert.equal((await query('2026-12-12')).value.hits.length,0)
   const saved = await query('2026-12-13')
   assert.equal(saved.value.hits[0].kind,'实验')
-  const item={case:'load',run_id:'r2',started_at:'2026-12-15T02:00:00Z',metric:'rate',value:100,unit:'qps',op:'>=',threshold:70,conditions:'4 cores, 1k'}
+  const item={case:'load',run_id:'r2',started_at:'2026-12-15T02:00:00Z',metric:'rate',value:100,unit:'qps',op:'>=',threshold:70,conditions:'4 cores, 1k',scope:'接口'}
   await put('result.log',JSON.stringify(item))
   const next = {repository,start_date:'2026-12-14',end_date:'2026-12-20',memory_mode:'preview',experiment_files:['result.log']}
   const later=await invoke(next)

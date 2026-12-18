@@ -105,7 +105,7 @@ export function compareMetrics(current, history) {
     const previous = history.prior.slice().reverse().flatMap(p=>p.experiments ?? [])
       .filter(x=>x.scenario===item.scenario && x.metric===item.metric && ['passed','failed'].includes(x.status))
     if (!previous.length) continue
-    const matching = previous.filter(x=>x.unit===item.unit && item.conditions && x.conditions===item.conditions && x.scope===item.scope)
+    const matching = previous.filter(x=>x.unit===item.unit && item.conditions && x.conditions===item.conditions && item.scope && x.scope===item.scope)
       .sort((a,b)=>Date.parse(b.startedAt)-Date.parse(a.startedAt))[0]
     if (!matching) { item.comparison = '条件、范围或单位缺失或不同，暂不比较'; continue }
     const diff = item.value - matching.value
