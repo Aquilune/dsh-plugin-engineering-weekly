@@ -27,7 +27,8 @@ export function groupWorkItems(commits, plans) {
 const outcomes = { 验收通过: 'passed', 验收失败: 'failed', 验收受阻: 'blocked' }
 // 例：“验收失败 #42/empty：返回 500”。三个捕获组为结论、目标计划或工单、验收项编号。
 // 冒号后必须有实际说明，只有标签的笔记不能作为证据。
-const evidencePattern = /^(?:[-*+]\s+)?(验收通过|验收失败|验收受阻)\s+([^\s/:：]+)\/([^\s/:：]+)\s*[:：]\s*\S/
+const evidencePattern =
+  /^(?:[-*+]\s+)?(验收通过|验收失败|验收受阻)\s+([^\s/:：]+)\/([^\s/:：]+)\s*[:：]\s*\S/
 
 /**
  * 先取风险更高的状态，再看是否仍缺证据。
@@ -53,10 +54,14 @@ export function assessAcceptance(plans, notes, warnings, experiments = []) {
   const evidence = new Map(plans.map(plan => [plan.id, new Map()]))
   for (const note of notes) {
     // 绑定由用户在本期笔记明确给出。仓库内一个自称成功的 JSON 不能自行决定哪个计划结项。
-    const binding = /^(?:[-*+]\s+)?绑定实验\s+([^\s/:：]+)\/([^\s/:：]+)\s*[:：]\s*([^@\s]+)@([^@\s]+)$/.exec(note.text)
-    const marker = binding ? [binding[0],null,binding[1],binding[2]] : evidencePattern.exec(note.text)
+    const binding =
+      /^(?:[-*+]\s+)?绑定实验\s+([^\s/:：]+)\/([^\s/:：]+)\s*[:：]\s*([^@\s]+)@([^@\s]+)$/.exec(
+        note.text,
+      )
+    const marker = binding ? [binding[0], null, binding[1], binding[2]] : evidencePattern.exec(note.text)
     if (!marker) {
-      if (/^(?:[-*+]\s+)?绑定实验/.test(note.text)) warnings.push('请按“绑定实验 P1/load：场景@批次”填写。')
+      if (/^(?:[-*+]\s+)?绑定实验/.test(note.text))
+        warnings.push('请按“绑定实验 P1/load：场景@批次”填写。')
       if (/^(?:[-*+]\s+)?验收(?:通过|失败|受阻)(?:\s|[:：]|$)/.test(note.text)) {
         warnings.push(note.source + ' 第 ' + note.line + ' 行的验收记录缺少计划、验收项或结果说明。')
       }
@@ -64,22 +69,40 @@ export function assessAcceptance(plans, notes, warnings, experiments = []) {
     }
     const [, outcome, target, criterionId] = marker
     // 同时匹配目标和验收项，只有唯一候选才能入账。若两项计划都含 #42/empty，需改用 P1/empty。
-    const candidates = plans.filter(plan =>
-      (plan.id === target || plan.tickets.includes(target)) && plan.criteria.some(criterion => criterion.id === criterionId))
+    const candidates = plans.filter(
+      plan =>
+        (plan.id === target || plan.tickets.includes(target)) &&
+        plan.criteria.some(criterion => criterion.id === criterionId),
+    )
     if (candidates.length !== 1) {
-      warnings.push(target + '/' + criterionId + (candidates.length
-        ? ' 对应多项计划，请用 P1 等计划编号明确归属。'
-        : ' 在上周计划中未找到对应验收项。'))
+      warnings.push(
+        target +
+          '/' +
+          criterionId +
+          (candidates.length
+            ? ' 对应多项计划，请用 P1 等计划编号明确归属。'
+            : ' 在上周计划中未找到对应验收项。'),
+      )
       continue
     }
     const criteria = evidence.get(candidates[0].id)
     if (!criteria.has(criterionId)) criteria.set(criterionId, [])
     if (binding) {
-      const result = experiments.find(e=>e.scenario === binding[3] && e.runId === binding[4])
+      const result = experiments.find(e => e.scenario === binding[3] && e.runId === binding[4])
       const key = binding[3] + '@' + binding[4]
       if (!result) warnings.push('本期未找到实验 ' + key + '，不能作为通过依据。')
-      criteria.get(criterionId).push({ ...note, outcome:result?.status ?? 'unverified',
-        text:note.text + ' · ' + (result ? result.reason + '（' + result.source + ' 记录 ' + result.line + '）' : '缺少本轮证据') })
+      criteria
+        .get(criterionId)
+        .push({
+          ...note,
+          outcome: result?.status ?? 'unverified',
+          text:
+            note.text +
+            ' · ' +
+            (result
+              ? result.reason + '（' + result.source + ' 记录 ' + result.line + '）'
+              : '缺少本轮证据'),
+        })
     } else criteria.get(criterionId).push({ ...note, outcome: outcomes[outcome] })
   }
   return plans.map(plan => {
@@ -88,8 +111,12 @@ export function assessAcceptance(plans, notes, warnings, experiments = []) {
       // 重复的“通过”只算一种结论；若同时出现“通过”和“失败”，应标为冲突，不能按票数决定。
       const recorded = new Set(records.map(record => record.outcome))
       const pending = recorded.delete('unverified')
-      const status = recorded.size > 1 ? 'conflicting'
-        : pending && recorded.has('passed') ? 'unverified' : ([...recorded][0] ?? 'unverified')
+      const status =
+        recorded.size > 1
+          ? 'conflicting'
+          : pending && recorded.has('passed')
+            ? 'unverified'
+            : ([...recorded][0] ?? 'unverified')
       return { ...criterion, status, evidence: records }
     })
     return { ...plan, criteria, acceptanceStatus: summarize(criteria) }

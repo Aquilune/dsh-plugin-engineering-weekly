@@ -4,11 +4,16 @@
  */
 import { posix as path } from 'node:path'
 
-export const isTest = file => /(?:^|\/)(?:__tests__|tests?|specs?)\/|(?:^|\/)test_[^/]+$|[._-](?:test|spec)\.[^.]+$|(?:Test|Tests)\.(?:java|cs)$/i.test(file)
+export const isTest = file =>
+  /(?:^|\/)(?:__tests__|tests?|specs?)\/|(?:^|\/)test_[^/]+$|[._-](?:test|spec)\.[^.]+$|(?:Test|Tests)\.(?:java|cs)$/i.test(
+    file,
+  )
 const stem = file => file.replace(/\.[^./]+$/, '')
 
 export function dependencyGraph(files, language, goModule) {
-  const reverse = new Map(), scripts = new Map(), packages = new Map()
+  const reverse = new Map(),
+    scripts = new Map(),
+    packages = new Map()
   function link(from, to) {
     if (!from || from === to) return
     if (!reverse.has(from)) reverse.set(from, new Set())
@@ -28,22 +33,22 @@ export function dependencyGraph(files, language, goModule) {
     const family = language(file)?.graph
     const dir = path.dirname(file)
     if (family === 'go' && isTest(file)) {
-      for (const dep of packages.get(dir) ?? []) link(dep,file)
+      for (const dep of packages.get(dir) ?? []) link(dep, file)
     }
     for (const ref of imports) {
       if (family === 'script') {
-        const base = path.join(dir,ref).replace(/\.[cm]?[jt]sx?$/i,'')
-        link(scripts.get(base) ?? scripts.get(base + '/index'),file)
+        const base = path.join(dir, ref).replace(/\.[cm]?[jt]sx?$/i, '')
+        link(scripts.get(base) ?? scripts.get(base + '/index'), file)
       } else if (family === 'go' && goModule && (ref === goModule || ref.startsWith(goModule + '/'))) {
-        for (const dep of packages.get(ref.slice(goModule.length + 1) || '.') ?? []) link(dep,file)
+        for (const dep of packages.get(ref.slice(goModule.length + 1) || '.') ?? []) link(dep, file)
       } else if (family === 'python') {
         const dots = ref.match(/^\.+/)?.[0].length ?? 0
-        const mod = ref.slice(dots).replaceAll('.','/')
-        const roots = dots ? [path.join(dir,'../'.repeat(dots-1))] : ['.', 'src']
+        const mod = ref.slice(dots).replaceAll('.', '/')
+        const roots = dots ? [path.join(dir, '../'.repeat(dots - 1))] : ['.', 'src']
         for (const root of roots) {
-          const base = path.join(root,mod)
-          for (const dep of [base + '.py',path.join(base,'__init__.py')]) {
-            if (files.has(dep)) link(dep,file)
+          const base = path.join(root, mod)
+          for (const dep of [base + '.py', path.join(base, '__init__.py')]) {
+            if (files.has(dep)) link(dep, file)
           }
         }
       }
@@ -51,7 +56,8 @@ export function dependencyGraph(files, language, goModule) {
   }
   // Set 同时作为队列和去重表，循环依赖也可以终止。测试节点不再向下传播。
   function trace(target) {
-    const seen = new Set([target]), tests = new Set()
+    const seen = new Set([target]),
+      tests = new Set()
     for (const file of seen) {
       for (const consumer of reverse.get(file) ?? []) {
         if (isTest(consumer)) tests.add(consumer)
@@ -59,7 +65,7 @@ export function dependencyGraph(files, language, goModule) {
       }
     }
     seen.delete(target)
-    return { modules:[...seen].sort(), tests:[...tests].sort() }
+    return { modules: [...seen].sort(), tests: [...tests].sort() }
   }
   return { add, trace }
 }

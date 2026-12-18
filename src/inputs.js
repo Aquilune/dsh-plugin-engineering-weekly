@@ -10,7 +10,7 @@ import { Parser } from 'commonmark'
 import { ensureActive, WeeklyError } from './git.js'
 import { assessAcceptance, ticketIds } from './acceptance.js'
 
-// 字节数限制文件读取量，行数和字符数限制最终送进周报的资料量。中文的字节数与字符数不同。
+// 字节限制用于读取文件，字符限制用于计划文本。普通笔记的展示上限由报告层处理。
 const maxFileBytes = 64 * 1024
 const maxLineLength = 400
 const maxPlans = 24
@@ -27,7 +27,8 @@ function argumentError(message) {
  */
 export function readPeriod(start, end) {
   function isoDay(value) {
-    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw argumentError('日期格式为 YYYY-MM-DD。')
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value))
+      throw argumentError('日期格式为 YYYY-MM-DD。')
     // 格式正确不一定是有效日期。转回字符串比对，可以识别被自动滚到三月的 2 月 30 日。
     const day = new Date(value + 'T00:00:00Z')
     if (value < '1970-01-01' || !Number.isFinite(+day) || day.toISOString().slice(0, 10) !== value) {
@@ -48,10 +49,13 @@ export async function readText(repository, requested, signal, experiment = false
   ensureActive(signal)
   const file = path.resolve(repository, requested)
   if (experiment) {
-    if (!/\.(json|csv|jsonl|log)$/i.test(file)) throw argumentError('实验文件请使用 JSON、CSV、JSONL 或逐行 JSON 日志。')
-  } else if (!/\.(md|markdown|txt)$/i.test(file)) throw argumentError('周报和笔记文件请使用 .md、.markdown 或 .txt。')
+    if (!/\.(json|csv|jsonl|log)$/i.test(file))
+      throw argumentError('实验文件请使用 JSON、CSV、JSONL 或逐行 JSON 日志。')
+  } else if (!/\.(md|markdown|txt)$/i.test(file))
+    throw argumentError('周报和笔记文件请使用 .md、.markdown 或 .txt。')
   const source = path.relative(repository, file)
-  const relative = source && !path.isAbsolute(source) && source !== '..' && !source.startsWith('..' + path.sep)
+  const relative =
+    source && !path.isAbsolute(source) && source !== '..' && !source.startsWith('..' + path.sep)
   let handle
   try {
     handle = await open(file, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0))
@@ -70,10 +74,17 @@ export async function readText(repository, requested, signal, experiment = false
       offset += result.bytesRead
     }
     if (offset > maxFileBytes) throw new WeeklyError('TEXT_LIMIT', '输入文件不能超过 64 KiB。')
-    return { source: relative ? source.split(path.sep).join('/') : file, text: textDecoder.decode(buffer.subarray(0, offset)) }
+    return {
+      source: relative ? source.split(path.sep).join('/') : file,
+      text: textDecoder.decode(buffer.subarray(0, offset)),
+    }
   } catch (error) {
     if (error instanceof WeeklyError) throw error
-    throw new WeeklyError('TEXT_READ', '无法读取“' + requested + '”。请检查文件路径、读取权限和 UTF-8 编码。', { cause: error })
+    throw new WeeklyError(
+      'TEXT_READ',
+      '无法读取“' + requested + '”。请检查文件路径、读取权限和 UTF-8 编码。',
+      { cause: error },
+    )
   } finally {
     // 正常返回、读取失败和中途取消都会经过 finally；打开失败时 handle 可能还不存在。
     await handle?.close()
@@ -95,7 +106,10 @@ function inlineText(node) {
 
 // 消除章节编号和末尾冒号的差异，例如“二、下周计划：”也可作为计划区的开头。
 function isPlanHeading(heading) {
-  const title = inlineText(heading).replace(/^[\d一二三四五六七八九十]+[.、．)）]\s*/, '').replace(/[:：]$/, '').trim()
+  const title = inlineText(heading)
+    .replace(/^[\d一二三四五六七八九十]+[.、．)）]\s*/, '')
+    .replace(/[:：]$/, '')
+    .trim()
   return /^(下周(?:计划|安排|目标|工作计划|工作安排|工作)|next week(?: plans?)?)$/i.test(title)
 }
 
@@ -150,17 +164,23 @@ function collectPlans(previous, warnings) {
       const paragraph = item.firstChild
       if (paragraph?.type !== 'paragraph') continue
       // 去掉任务列表的勾选框；是否完成仍由本期状态记录和验收证据决定。
-      const title = inlineText(paragraph).replace(/^\[[ xX]\]\s+/, '').trim()
+      const title = inlineText(paragraph)
+        .replace(/^\[[ xX]\]\s+/, '')
+        .trim()
       if (title) items.push({ title, line: item.sourcepos[0][0], node: item })
     }
   }
-  if (!items.length) warnings.push('上周周报中没有找到可对照的计划项。请使用“## 下周计划”和 Markdown 列表。')
+  if (!items.length)
+    warnings.push('上周周报中没有找到可对照的计划项。请使用“## 下周计划”和 Markdown 列表。')
   if (items.length > maxPlans) warnings.push('上周计划超过 24 项，只收录前 24 项。')
   if (items.slice(0, maxPlans).some(item => item.title.length > maxLineLength)) {
     warnings.push('部分较长的上周计划已截短。')
   }
   return items.slice(0, maxPlans).map((item, index) => ({
-    id: 'P' + (index + 1), title: shorten(item.title), source: previous.source, line: item.line,
+    id: 'P' + (index + 1),
+    title: shorten(item.title),
+    source: previous.source,
+    line: item.line,
     tickets: ticketIds(item.title),
     criteria: collectCriteria(item.node, previous.source),
   }))
@@ -172,15 +192,23 @@ function shorten(text) {
 
 // 按来源先后合并非空行。原始行号在过滤空行前确定，因此报告中的定位与文件一致。
 function collectNotes(sources) {
-  const rows = sources.filter(Boolean).flatMap(({ source, text }) => text.split(/\r?\n/).flatMap((line, index) => {
-    const content = line.trim()
-    return content ? [{ source, line: index + 1, text: content }] : []
-  }))
+  const rows = sources.filter(Boolean).flatMap(({ source, text }) =>
+    text.split(/\r?\n/).flatMap((line, index) => {
+      const content = line.trim()
+      return content ? [{ source, line: index + 1, text: content }] : []
+    }),
+  )
   // 只有展示可以截断；快照和本期验收都必须看到完整证据。
   return rows
 }
 
-const planStatuses = { 完成: 'done', 已完成: 'done', 进行中: 'in_progress', 受阻: 'blocked', 待确认: 'pending_confirmation' }
+const planStatuses = {
+  完成: 'done',
+  已完成: 'done',
+  进行中: 'in_progress',
+  受阻: 'blocked',
+  待确认: 'pending_confirmation',
+}
 
 /**
  * 显式进度和逐项验收先分别计算，再按以下顺序合并：
@@ -205,7 +233,9 @@ function planStatus(plan, statuses, warnings) {
 function comparePlans(plans, commits, notes, warnings) {
   const planIds = new Set(plans.map(plan => plan.id))
   const signals = notes.flatMap(note => {
-    const marker = /^(?:[-*+]\s+)?(已完成|完成|进行中|受阻|待确认)\s+(P[1-9]\d*)\s*[:：]\s*\S/.exec(note.text)
+    const marker = /^(?:[-*+]\s+)?(已完成|完成|进行中|受阻|待确认)\s+(P[1-9]\d*)\s*[:：]\s*\S/.exec(
+      note.text,
+    )
     return marker ? [{ note, status: planStatuses[marker[1]], id: marker[2] }] : []
   })
   for (const id of new Set(signals.map(signal => signal.id))) {
@@ -217,9 +247,11 @@ function comparePlans(plans, commits, notes, warnings) {
     const title = plan.title.toLowerCase()
     // 有工单时按编号关联；无工单时才尝试较长标题包含匹配。命中提交仅供查证。
     // 注意下方调用 planStatus 时没有传入提交数，这就是“有提交不等于已完成”的落实位置。
-    const candidates = commits.filter(commit =>
-      commit.tickets.some(id => plan.tickets.includes(id))
-      || (!plan.tickets.length && title.length >= 4 && commit.subject.toLowerCase().includes(title)))
+    const candidates = commits.filter(
+      commit =>
+        commit.tickets.some(id => plan.tickets.includes(id)) ||
+        (!plan.tickets.length && title.length >= 4 && commit.subject.toLowerCase().includes(title)),
+    )
     return {
       ...plan,
       status: planStatus(plan, statuses, warnings),
@@ -243,12 +275,23 @@ export async function readWeeklyInputs(repository, options, commits, warnings) {
     options.notesFile ? readText(repository, options.notesFile, options.signal) : null,
   ])
   // 显式上期文件优先。只有没传文件时才从本地记忆带入计划，并按当前顺序重新编号。
-  const plans = !previous && options.carried?.length
-    ? options.carried.map((plan, i) => ({ ...plan, id: 'P' + (i + 1) }))
-    : collectPlans(previous, warnings)
+  const plans =
+    !previous && options.carried?.length
+      ? options.carried.map((plan, i) => ({ ...plan, id: 'P' + (i + 1) }))
+      : collectPlans(previous, warnings)
   const inlineNotes = options.notes ? { source: '会话笔记', text: options.notes } : null
   // 同周期原样重跑才复用已存笔记。传入新笔记或计划时重新计算，避免将旧证据套在新编号上。
-  const notes = !inlineNotes && !fileNotes && !previous && options.savedNotes
-    ? options.savedNotes : collectNotes([inlineNotes, fileNotes])
-  return { plans: comparePlans(assessAcceptance(plans, notes, warnings, options.experiments), commits, notes, warnings), notes }
+  const notes =
+    !inlineNotes && !fileNotes && !previous && options.savedNotes
+      ? options.savedNotes
+      : collectNotes([inlineNotes, fileNotes])
+  return {
+    plans: comparePlans(
+      assessAcceptance(plans, notes, warnings, options.experiments),
+      commits,
+      notes,
+      warnings,
+    ),
+    notes,
+  }
 }

@@ -30,7 +30,8 @@ async function capture(file, root) {
   try {
     // 先检查文件类型和大小，再验证真实路径，避免仅按表面路径判断仓库归属。
     const stat = await lstat(file)
-    if (!stat.isFile() || stat.size > 256 * 1024 || !inRepo(await realpath(root), await realpath(file))) return
+    if (!stat.isFile() || stat.size > 256 * 1024 || !inRepo(await realpath(root), await realpath(file)))
+      return
     const text = await readFile(file, 'utf8')
     if (!text.includes('\0')) return { hash: digest(text), text }
   } catch (e) {
@@ -74,10 +75,17 @@ export async function dispatchReview(ctx, exec, info, toolName) {
   const idForCall = 'review-' + randomUUID()
   // 兼容两套宿主接口：旧版按单次调用传对象；新版将参数编码为 JSON 字符串，
   // 再从批量执行结果中取第一项。两条分支最后都得到同一层级的工具结果。
-  const result = typeof ctx.tools.prepareExecution === 'function'
-    ? await ctx.tools.execute({ ...base, callId: idForCall, name: toolName, arguments: args })
-    : (await ctx.tools.execute({ ...base, calls: [{ type: 'tool-call', id: idForCall, name: toolName,
-        arguments: JSON.stringify(args) }] })).results[0]?.result
+  const result =
+    typeof ctx.tools.prepareExecution === 'function'
+      ? await ctx.tools.execute({ ...base, callId: idForCall, name: toolName, arguments: args })
+      : (
+          await ctx.tools.execute({
+            ...base,
+            calls: [
+              { type: 'tool-call', id: idForCall, name: toolName, arguments: JSON.stringify(args) },
+            ],
+          })
+        ).results[0]?.result
   const id = result?.value?.subagentId
   return !result?.isError && id ? '已派发评审 ' + id + '，结论由 DSH 另行返回' : '评审未启动，请手动复核'
 }
@@ -93,7 +101,16 @@ async function review(ctx, exec, state, config) {
   if (!after || after.hash === before.hash) return
   // 摘要比较的是本次工具调用前后；git diff 比较的是工作区与暂存区。
   // 后者可能包含早先的修改，也可能看不到未跟踪的新文件。两个基准不能混用。
-  const args = ['--literal-pathspecs','diff','--no-ext-diff','--no-textconv','--no-color','--unified=0','--',relative]
+  const args = [
+    '--literal-pathspecs',
+    'diff',
+    '--no-ext-diff',
+    '--no-textconv',
+    '--no-color',
+    '--unified=0',
+    '--',
+    relative,
+  ]
   const diff = await git(repository, args, exec.signal).catch(() => null)
   exec.signal.throwIfAborted()
   // --unified=0 省略上下文行。这里提取以加号开头的行，并排除形如 +++ 的文件头。
@@ -104,35 +121,69 @@ async function review(ctx, exec, state, config) {
   if (diff === null) checks.push('Diff 读取受限，请人工核对')
   if (fresh) checks.push('新增文件，需验证首次调用和异常路径')
   if (!fresh && !diff) checks.push('索引无可见差异，可能是未跟踪文件或还原操作')
-  if ((fresh ? after.text.split('\n').length : additions.length) >= 40) checks.push('变动较大，建议分段复核')
-  if (/(?:>=|<=|===?|!==?|\bif\s*\(|\bthrow\b|\bcatch\b)/.test(fresh ? after.text : additions.join('\n'))) {
+  if ((fresh ? after.text.split('\n').length : additions.length) >= 40)
+    checks.push('变动较大，建议分段复核')
+  if (
+    /(?:>=|<=|===?|!==?|\bif\s*\(|\bthrow\b|\bcatch\b)/.test(fresh ? after.text : additions.join('\n'))
+  ) {
     checks.push('涉及条件或异常分支，请核对临界值、空输入和失败路径')
   }
-  if (!/(?:^|\/)(?:tests?|__tests__)\b|[._-](?:spec|test)\./i.test(relative)) checks.push('请核对相关测试是否同步更新')
+  if (!/(?:^|\/)(?:tests?|__tests__)\b|[._-](?:spec|test)\./i.test(relative))
+    checks.push('请核对相关测试是否同步更新')
   const time = new Date().toISOString()
   // 按北京时间确定编辑发生的日历日，便于与周报周期对齐。
-  const date = new Date(Date.now() + 8 * 3600000).toISOString().slice(0,10)
+  const date = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)
   const history = await loadTimeline(dir, { start: date, end: date }, [], exec.signal)
   // 按时间重放历史备忘：已解决的问题从提醒中移除。设计决策、历史缺陷等也可能是项目级资料。
   const facts = new Map()
   for (const week of [...history.prior, ...(history.same ? [history.same] : [])]) {
     for (const event of week.events) {
       if (event.kind === '已解决') facts.delete('未解决:' + event.key)
-      if (event.kind === '未解决' || event.kind === '设计决策' || event.kind === '历史缺陷'
-        || event.key === relative || event.text.includes(relative)) facts.set(event.kind + ':' + event.key, event)
+      if (
+        event.kind === '未解决' ||
+        event.kind === '设计决策' ||
+        event.kind === '历史缺陷' ||
+        event.key === relative ||
+        event.text.includes(relative)
+      )
+        facts.set(event.kind + ':' + event.key, event)
     }
   }
   const past = [...facts.values()].slice(-5).map(f => f.kind + ' ' + f.key + '：' + f.text)
   // 只持久化工具、路径、前后摘要及检查提示等信息。摘要能帮助对比版本，无法还原源码。
-  const record = { time, date, file: relative, before: before.hash, after: after.hash, checks, tool: exec.name }
+  const record = {
+    time,
+    date,
+    file: relative,
+    before: before.hash,
+    after: after.hash,
+    checks,
+    tool: exec.name,
+  }
   let status = '仅本地检查'
   // 有检查线索才考虑派发。排除标记为 subagent 的会话，防止子任务再次触发递归评审。
   // agentTool 为 false 时仍保留本地检查，外部服务失败也会留下明确的状态。
-  if (checks.length && exec.agent?.session?.header?.origin !== 'subagent' && config.agentTool !== false) {
+  if (
+    checks.length &&
+    exec.agent?.session?.header?.origin !== 'subagent' &&
+    config.agentTool !== false
+  ) {
     try {
-      status = await dispatchReview(ctx, exec, { repository, file: relative, checks, past,
-        scope: '工作区相对索引的差异可能包含之前的修改，勿推断全部由本次编辑产生。' }, config.agentTool ?? 'subagent')
-    } catch { status = '评审服务不可用，请手动复核' }
+      status = await dispatchReview(
+        ctx,
+        exec,
+        {
+          repository,
+          file: relative,
+          checks,
+          past,
+          scope: '工作区相对索引的差异可能包含之前的修改，勿推断全部由本次编辑产生。',
+        },
+        config.agentTool ?? 'subagent',
+      )
+    } catch {
+      status = '评审服务不可用，请手动复核'
+    }
   }
   const id = Date.now() + '-' + randomUUID()
   await storeJSON(path.join(dir, 'reviews', id + '.json'), { ...record, status })
@@ -164,7 +215,9 @@ export function apply(ctx, config = {}) {
     pending.delete(key(exec))
     const decision = await next()
     if (!state || result.isError || decision.kind !== 'accept' || exec.signal.aborted) return decision
-    const text = await review(ctx, exec, state, config).catch(() => '本次代码复核未完整执行，请人工核对。')
+    const text = await review(ctx, exec, state, config).catch(
+      () => '本次代码复核未完整执行，请人工核对。',
+    )
     // DSH 不允许同时替换 value 和 content。若已有结构化替换则原样返回，否则把说明追加到文本末尾。
     if (!text || 'value' in decision) return decision
     return { ...decision, content: [...(decision.content ?? result.content), { type: 'text', text }] }

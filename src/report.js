@@ -34,29 +34,53 @@ export async function collectWeeklyProgress(options) {
   // ② off 完全跳过周报记忆；preview 允许参考历史；auto 还会写回。
   // 用 Git 返回的根目录作隔离依据，同一仓库的不同子目录可以共享进度。
   const mode = options.memoryMode ?? 'auto'
-  if (!['auto', 'preview', 'off'].includes(mode)) throw new WeeklyError('INVALID_ARGUMENT', '无效的记忆模式。')
-  const dir = mode === 'off' ? null : await projectDir(git.repository, gitRef, signal, options.memoryRoot)
+  if (!['auto', 'preview', 'off'].includes(mode))
+    throw new WeeklyError('INVALID_ARGUMENT', '无效的记忆模式。')
+  const dir =
+    mode === 'off' ? null : await projectDir(git.repository, gitRef, signal, options.memoryRoot)
   const history = await loadTimeline(dir, period, git.warnings, signal)
   // ③ 源码和实验共用同一提交快照。报告列出所有实验，只有笔记绑定的批次参与验收。
-  const snapshotFiles = await snapshotTree(git,signal)
-  const context = await codeContext(git,signal,snapshotFiles,options.languageAdapters)
-  const experiments = await collectExperiments({...git,...context},snapshotFiles,period,options)
-  compareMetrics(experiments,history)
+  const snapshotFiles = await snapshotTree(git, signal)
+  const context = await codeContext(git, signal, snapshotFiles, options.languageAdapters)
+  const experiments = await collectExperiments({ ...git, ...context }, snapshotFiles, period, options)
+  compareMetrics(experiments, history)
   // ④ 优先使用本次明确提供的资料。carried 为回退计划，savedNotes 只复用同一期笔记。
   // 计划状态在 inputs.js 中重新计算，不直接沿用上周的通过结论。
-  const { plans, notes } = await readWeeklyInputs(git.repository, {
-    ...options, experiments, carried: carriedPlans(history), savedNotes: history.same?.notes,
-  }, git.commits, git.warnings)
-  const tasks = splitTasks(git.commits,plans,context.changes,experiments)
-  const report = { ...git, gitRef, period, plans, notes, tasks, experiments,
-    workItems: groupWorkItems(git.commits, plans), ...context }
+  const { plans, notes } = await readWeeklyInputs(
+    git.repository,
+    {
+      ...options,
+      experiments,
+      carried: carriedPlans(history),
+      savedNotes: history.same?.notes,
+    },
+    git.commits,
+    git.warnings,
+  )
+  const tasks = splitTasks(git.commits, plans, context.changes, experiments)
+  const report = {
+    ...git,
+    gitRef,
+    period,
+    plans,
+    notes,
+    tasks,
+    experiments,
+    workItems: groupWorkItems(git.commits, plans),
+    ...context,
+  }
   // ⑤ 一次计算产生两个视图：snapshot 留给未来的周报，briefing 用于当前组会简报。
   const { snapshot, briefing } = buildBriefing(report, history)
   ensureActive(signal)
   // 写完才返回报告，否则界面可能显示“已保存”，但下周却读不到此次数据。
   if (mode === 'auto') {
-    try { await storeJSON(history.file, snapshot) }
-    catch (cause) { throw new WeeklyError('MEMORY_FAILED', '无法保存周报记忆，请检查本地目录或选择 preview。', { cause }) }
+    try {
+      await storeJSON(history.file, snapshot)
+    } catch (cause) {
+      throw new WeeklyError('MEMORY_FAILED', '无法保存周报记忆，请检查本地目录或选择 preview。', {
+        cause,
+      })
+    }
   }
   const maxDisplayedNotes = 40
   if (notes.length > maxDisplayedNotes) {
@@ -75,10 +99,19 @@ const categories = {
 }
 
 // 计划状态回答“工作推进到哪”，验收状态回答“证据是否达标”。两者分开显示。
-const planLabels = { done: '已完成', in_progress: '进行中', blocked: '受阻', pending_confirmation: '待确认' }
+const planLabels = {
+  done: '已完成',
+  in_progress: '进行中',
+  blocked: '受阻',
+  pending_confirmation: '待确认',
+}
 const acceptanceLabels = {
-  passed: '验收通过', failed: '验收失败', blocked: '验收受阻',
-  unverified: '待验证', conflicting: '证据冲突', partial: '部分通过',
+  passed: '验收通过',
+  failed: '验收失败',
+  blocked: '验收受阻',
+  unverified: '待验证',
+  conflicting: '证据冲突',
+  partial: '部分通过',
 }
 const discussionPriority = ['failed', 'conflicting', 'blocked', 'partial', 'unverified']
 
@@ -114,8 +147,16 @@ function renderWorkItems(lines, workItems, commits) {
   lines.push('## 本周工单进展', '')
   for (const item of workItems) {
     const plans = item.planIds.length ? '，关联上周计划 ' + item.planIds.join('、') : ''
-    lines.push('- **' + plain(item.id) + '** · ' + item.categories.map(category => categories[category]).join('、')
-      + '（Git ' + commitLinks(item.commitIds) + plans + '）')
+    lines.push(
+      '- **' +
+        plain(item.id) +
+        '** · ' +
+        item.categories.map(category => categories[category]).join('、') +
+        '（Git ' +
+        commitLinks(item.commitIds) +
+        plans +
+        '）',
+    )
   }
   if (shared.length) {
     lines.push('', '涉及多个工单的提交单独列出，供核对各工单的实际进展。', '')
@@ -137,12 +178,15 @@ function renderDiscussion(lines, plans) {
     const rank = discussionPriority.indexOf(reason)
     const line = (label, status) => {
       const criteria = (plan.criteria ?? []).filter(criterion => criterion.status === status)
-      const detail = criteria.length ? '（' + criteria.map(criterion => plain(criterion.title)).join('、') + '）' : ''
+      const detail = criteria.length
+        ? '（' + criteria.map(criterion => plain(criterion.title)).join('、') + '）'
+        : ''
       return '- ' + plan.id + ' · ' + label + ' · ' + plain(plan.title) + detail
     }
     if (rank >= 0 && rank <= 2) return [{ rank, text: line(acceptanceLabels[reason], reason) }]
     if (plan.status === 'blocked') return [{ rank: 2, text: line('需协调阻塞') }]
-    if (rank >= 3 && plan.relatedCommits.length) return [{ rank, text: line(acceptanceLabels[reason], 'unverified') }]
+    if (rank >= 3 && plan.relatedCommits.length)
+      return [{ rank, text: line(acceptanceLabels[reason], 'unverified') }]
     return []
   })
   if (topics.length) {
@@ -156,13 +200,26 @@ function renderDiscussion(lines, plans) {
  * “下周计划”也是 inputs.js 会解析的输入，修改标题或列表层级前要检查跨周回用测试。
  */
 export function renderWeeklyMarkdown(report) {
-  const { period, commits, plans, notes, repository, gitRef, revision, warnings, workItems = [] } = report
+  const {
+    period,
+    commits,
+    plans,
+    notes,
+    repository,
+    gitRef,
+    revision,
+    warnings,
+    workItems = [],
+  } = report
   const lines = [
     '# 软件工程周报草稿',
     '',
     '- 项目：' + plain(path.basename(repository)),
     '- 周期：' + period.start + ' 至 ' + period.end + '（北京时间，含首尾日期）',
-    '- Git 范围：' + plain(gitRef) + (revision ? '（' + revision.slice(0, 12) + '）' : '') + ' 中的非合并提交，按提交时间纳入',
+    '- Git 范围：' +
+      plain(gitRef) +
+      (revision ? '（' + revision.slice(0, 12) + '）' : '') +
+      ' 中的非合并提交，按提交时间纳入',
     '',
   ]
   if (report.briefing) {
@@ -174,48 +231,115 @@ export function renderWeeklyMarkdown(report) {
       if (rows.length > limit) lines.push('- 另有 ' + (rows.length - limit) + ' 项，详见结构化结果。')
       lines.push('')
     }
-    lines.push('## 组会简报', '', '项目记忆：' + ({ auto: '本期已保存到本机', off: '关闭', preview: '仅读取，不保存' })[report.memoryMode] + '。', '')
+    lines.push(
+      '## 组会简报',
+      '',
+      '项目记忆：' +
+        { auto: '本期已保存到本机', off: '关闭', preview: '仅读取，不保存' }[report.memoryMode] +
+        '。',
+      '',
+    )
     section('近四周已有记录', summary, 28)
     section('进度与风险', alerts)
     section('导师可能追问', questions)
     section('DSH 编辑记录（文件级，非整份代码归属）', report.briefing.reviews)
-    section('任务轨迹', tasks.map(task => task.title + '：' + task.timeline.map(step => {
-      const [date, pair] = step.split(' ')
-      const [state, check] = pair.split('/')
-      return date + ' ' + planLabels[state] + (acceptanceLabels[check] ? ' · ' + acceptanceLabels[check] : '')
-    }).join(' → ')))
-    section('项目备忘（笔记来源）', facts.slice().reverse().map(f => f.date + ' ' + f.kind + ' ' + f.key + '：' + f.text))
+    section(
+      '任务轨迹',
+      tasks.map(
+        task =>
+          task.title +
+          '：' +
+          task.timeline
+            .map(step => {
+              const [date, pair] = step.split(' ')
+              const [state, check] = pair.split('/')
+              return (
+                date +
+                ' ' +
+                planLabels[state] +
+                (acceptanceLabels[check] ? ' · ' + acceptanceLabels[check] : '')
+              )
+            })
+            .join(' → '),
+      ),
+    )
+    section(
+      '项目备忘（笔记来源）',
+      facts
+        .slice()
+        .reverse()
+        .map(f => f.date + ' ' + f.kind + ' ' + f.key + '：' + f.text),
+    )
     if (report.experiments?.length) {
       lines.push('## 实验核验', '', '以记录中的范围、时间和阈值为准。归档提交与被测版本分别列出。', '')
-      const grouped = Map.groupBy(report.experiments, e=>e.origin + '\0' + e.source)
+      const grouped = Map.groupBy(report.experiments, e => e.origin + '\0' + e.source)
       for (const batch of grouped.values()) {
         const { origin, source } = batch[0]
-        lines.push('### ' + plain(source) + '（' + (origin==='local'?'本地文件':'归档快照 ' + origin.slice(0,12)) + '）', '')
+        lines.push(
+          '### ' +
+            plain(source) +
+            '（' +
+            (origin === 'local' ? '本地文件' : '归档快照 ' + origin.slice(0, 12)) +
+            '）',
+          '',
+        )
         for (const e of batch) {
-          lines.push('- **' + (e.status==='passed' ? '本轮达标' : acceptanceLabels[e.status]) + '** ' + plain(e.scenario + '@' + e.runId) + ' · ' + plain(e.reason)
-            + '（记录 ' + e.line + (e.detail?'，明细 ' + plain(e.detail):'') + '）')
-          lines.push('  - ' + plain(e.startedAt || '时间待核对') + ' · 被测版本 ' + plain(e.revision || '未注明')
-            + ' · 范围 ' + plain(e.scope || '未注明') + (e.conditions?' · 条件 ' + plain(e.conditions):''))
+          lines.push(
+            '- **' +
+              (e.status === 'passed' ? '本轮达标' : acceptanceLabels[e.status]) +
+              '** ' +
+              plain(e.scenario + '@' + e.runId) +
+              ' · ' +
+              plain(e.reason) +
+              '（记录 ' +
+              e.line +
+              (e.detail ? '，明细 ' + plain(e.detail) : '') +
+              '）',
+          )
+          lines.push(
+            '  - ' +
+              plain(e.startedAt || '时间待核对') +
+              ' · 被测版本 ' +
+              plain(e.revision || '未注明') +
+              ' · 范围 ' +
+              plain(e.scope || '未注明') +
+              (e.conditions ? ' · 条件 ' + plain(e.conditions) : ''),
+          )
           if (e.comparison) lines.push('  - ' + plain(e.comparison))
         }
         lines.push('')
       }
     }
     if (report.modifiedFiles.length) {
-      lines.push('## 变更与测试线索', '', '依赖按静态导入关系推断，候选复测文件不代表实际执行或覆盖。', '')
-      const levels = { imports:'函数和依赖', functions:'函数', files:'文件' }
-      section('语言与分析范围', (report.languages ?? []).map(l=>l.name + ' · ' + l.files + ' 份 · ' + levels[l.level]))
+      lines.push(
+        '## 变更与测试线索',
+        '',
+        '依赖按静态导入关系推断，候选复测文件不代表实际执行或覆盖。',
+        '',
+      )
+      const levels = { imports: '函数和依赖', functions: '函数', files: '文件' }
+      section(
+        '语言与分析范围',
+        (report.languages ?? []).map(l => l.name + ' · ' + l.files + ' 份 · ' + levels[l.level]),
+      )
       section('变更文件', report.modifiedFiles)
       section('变更函数', report.changedFunctions)
       section('可能受影响的模块', report.affectedModules)
-      section('建议复测', (report.impacts ?? []).filter(i=>i.tests.length).map(i=>i.file + ' → ' + i.tests.join('、')))
+      section(
+        '建议复测',
+        (report.impacts ?? []).filter(i => i.tests.length).map(i => i.file + ' → ' + i.tests.join('、')),
+      )
       section('待核对测试', report.missingTests)
     }
   }
   renderWorkItems(lines, workItems, commits)
   lines.push('## 本周代码进展', '')
   if (!commits.length) lines.push('本周期没有收录 Git 提交。', '')
-  if (report.tasks?.length) lines.push('按提交标题拆分的候选工作项，共涉及 ' + commits.length + ' 条提交。同一条提交可对应多项工作。', '')
+  if (report.tasks?.length)
+    lines.push(
+      '按提交标题拆分的候选工作项，共涉及 ' + commits.length + ' 条提交。同一条提交可对应多项工作。',
+      '',
+    )
   for (const [category, title] of Object.entries(categories)) {
     const items = (report.tasks ?? commits).filter(item => item.category === category)
     if (!items.length) continue
@@ -240,8 +364,18 @@ export function renderWeeklyMarkdown(report) {
   for (const plan of plans) {
     const criteria = plan.criteria ?? []
     const acceptance = criteria.length ? ' · ' + acceptanceLabels[plan.acceptanceStatus] : ''
-    lines.push('- **' + plan.id + ' · ' + planLabels[plan.status] + '** ' + plain(plan.title)
-      + acceptance + '（上周计划来源：' + noteLocation(plan) + '）')
+    lines.push(
+      '- **' +
+        plan.id +
+        ' · ' +
+        planLabels[plan.status] +
+        '** ' +
+        plain(plan.title) +
+        acceptance +
+        '（上周计划来源：' +
+        noteLocation(plan) +
+        '）',
+    )
     for (const note of plan.noteEvidence) {
       lines.push('  - 本周依据：' + renderNote(note))
       seenNotes.add(noteKey(note))
@@ -250,7 +384,12 @@ export function renderWeeklyMarkdown(report) {
       lines.push('  - 相关提交：' + commitLinks(plan.relatedCommits) + '。')
     }
     for (const criterion of criteria) {
-      lines.push('  - **' + acceptanceLabels[criterion.status] + '** ' + plain(criterion.id + ' · ' + criterion.title))
+      lines.push(
+        '  - **' +
+          acceptanceLabels[criterion.status] +
+          '** ' +
+          plain(criterion.id + ' · ' + criterion.title),
+      )
       for (const note of criterion.evidence) {
         lines.push('    - ' + renderNote(note))
         seenNotes.add(noteKey(note))
@@ -259,8 +398,11 @@ export function renderWeeklyMarkdown(report) {
   }
   if (plans.length) lines.push('')
 
-  const additionalNotes = notes.filter(note => !seenNotes.has(noteKey(note)) && !/^#{1,6}(\s|$)/.test(note.text))
-  if (additionalNotes.length) lines.push('## 本周补充记录', '', ...additionalNotes.map(note => '- ' + renderNote(note)), '')
+  const additionalNotes = notes.filter(
+    note => !seenNotes.has(noteKey(note)) && !/^#{1,6}(\s|$)/.test(note.text),
+  )
+  if (additionalNotes.length)
+    lines.push('## 本周补充记录', '', ...additionalNotes.map(note => '- ' + renderNote(note)), '')
 
   renderDiscussion(lines, plans)
   lines.push('## 下周计划', '')

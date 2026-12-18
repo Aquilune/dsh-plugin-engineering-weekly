@@ -15,7 +15,8 @@ const output = path.join(root, 'output')
 await mkdir(output, { recursive: true })
 // 每次运行使用新的仓库，防止上次的提交或本地记忆影响本次结果。
 const repository = await mkdtemp(path.join(output, 'acceptance-demo-'))
-const runGit = (args, env = process.env) => execFileSync('git', ['-C', repository, ...args], { env, windowsHide: true })
+const runGit = (args, env = process.env) =>
+  execFileSync('git', ['-C', repository, ...args], { env, windowsHide: true })
 runGit(['init', '-q', '-b', 'main'])
 // 同时覆盖标题工单、Refs/Fixes 尾注和多工单共享提交。用空提交即可验证归组，无须编写业务代码。
 const commits = [
@@ -27,17 +28,34 @@ const commits = [
 for (const [index, message] of commits.entries()) {
   // 固定作者与提交者时间，确保无论哪天运行，所有样例都落在同一周。
   const date = '2026-12-' + (10 + index) + 'T12:00:00+08:00'
-  runGit([
-    '-c', 'user.name=Engineering Weekly Demo', '-c', 'user.email=demo@example.invalid',
-    '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=' + path.join(repository, 'no-hooks'),
-    'commit', '-q', '--allow-empty', '-m', message,
-  ], { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date })
+  runGit(
+    [
+      '-c',
+      'user.name=Engineering Weekly Demo',
+      '-c',
+      'user.email=demo@example.invalid',
+      '-c',
+      'commit.gpgsign=false',
+      '-c',
+      'core.hooksPath=' + path.join(repository, 'no-hooks'),
+      'commit',
+      '-q',
+      '--allow-empty',
+      '-m',
+      message,
+    ],
+    { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
+  )
 }
 
 // 输入示例来自 examples。将它们复制到演示仓库后，DSH 和本脚本可以使用相同的相对路径。
 const previousReport = 'acceptance-plan.md'
 const notesFile = 'acceptance-notes.md'
-await Promise.all([previousReport, notesFile].map(file => copyFile(path.join(root, 'examples', file), path.join(repository, file))))
+await Promise.all(
+  [previousReport, notesFile].map(file =>
+    copyFile(path.join(root, 'examples', file), path.join(repository, file)),
+  ),
+)
 const start = '2026-12-07'
 const end = '2026-12-13'
 // 直接调用业务函数，跳过对话模型；这里验证报告内容，无法据此判断模型是否会选择该工具。
@@ -47,16 +65,38 @@ const record = path.join(output, 'acceptance-demo-run.md')
 const { version } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))
 const fixture = path.basename(repository)
 // 把每次随机生成的仓库绝对路径写入试用消息，复制到 DSH 时无须再找目录。
-const prompt = '请调用 engineering_weekly_report，整理 ' + repository + ' 在 ' + start + ' 至 ' + end
-  + ' 的周报。上周计划在 ' + previousReport + '，本周验收笔记在 ' + notesFile + '，请列出组会待讨论事项。'
+const prompt =
+  '请调用 engineering_weekly_report，整理 ' +
+  repository +
+  ' 在 ' +
+  start +
+  ' 至 ' +
+  end +
+  ' 的周报。上周计划在 ' +
+  previousReport +
+  '，本周验收笔记在 ' +
+  notesFile +
+  '，请列出组会待讨论事项。'
 const recordMarkdown = [
   '# 科研周报演示记录',
   '',
   '- 源码版本：' + version,
   '- 演示周期：' + start + ' 至 ' + end + '（北京时间）',
   '- Git 仓库：' + fixture + '（HEAD: ' + report.revision.slice(0, 12) + '）',
-  '- 输入： [上周计划](' + fixture + '/' + previousReport + ')、[本周验收笔记](' + fixture + '/' + notesFile + ')',
-  '- 本地结果：收录 ' + report.commits.length + ' 条提交，核对 ' + report.plans.length + ' 项上周计划。见[周报预览](acceptance-demo.md)。',
+  '- 输入： [上周计划](' +
+    fixture +
+    '/' +
+    previousReport +
+    ')、[本周验收笔记](' +
+    fixture +
+    '/' +
+    notesFile +
+    ')',
+  '- 本地结果：收录 ' +
+    report.commits.length +
+    ' 条提交，核对 ' +
+    report.plans.length +
+    ' 项上周计划。见[周报预览](acceptance-demo.md)。',
   '',
   '## DSH 试用消息',
   '',

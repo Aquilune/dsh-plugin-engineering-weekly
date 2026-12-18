@@ -29,8 +29,9 @@ async function parseScript(file, text) {
     if (ts.isClassLike(node)) scope += (node.name?.text || 'default') + '.'
     if (ts.isFunctionLike(node) && node.body) {
       // 具名函数取自身名字，构造函数用 constructor，箭头函数尝试取父节点的变量名。
-      const name = node.name?.getText(tree) || (ts.isConstructorDeclaration(node) ? 'constructor'
-        : node.parent?.name?.getText(tree))
+      const name =
+        node.name?.getText(tree) ||
+        (ts.isConstructorDeclaration(node) ? 'constructor' : node.parent?.name?.getText(tree))
       if (name) {
         scope += name
         // 用完整节点文本比较同名函数，签名或格式变化也可能命中。同名节点拼接，避免后者覆盖前者。
@@ -48,7 +49,10 @@ async function parseScript(file, text) {
 const grammars = new Map()
 let runtime
 async function parserFor(grammar) {
-  runtime ??= import('web-tree-sitter').then(async api => { await api.Parser.init(); return api })
+  runtime ??= import('web-tree-sitter').then(async api => {
+    await api.Parser.init()
+    return api
+  })
   const { Parser, Language } = await runtime
   if (!grammars.has(grammar)) {
     const wasm = import.meta.resolve('tree-sitter-wasms/out/tree-sitter-' + grammar + '.wasm')
@@ -62,13 +66,17 @@ const field = (node, key) => node.childForFieldName(key)
 function symbol(node) {
   // C 和 C++ 的名字可能包在多层指针声明符里，Go 的接收者用类型而非变量名限定。
   let declaration = node
-  while (field(declaration,'declarator')) declaration = field(declaration,'declarator')
-  const name = field(node,'name')?.text ?? (declaration !== node ? declaration.text : '')
+  while (field(declaration, 'declarator')) declaration = field(declaration, 'declarator')
+  const name = field(node, 'name')?.text ?? (declaration !== node ? declaration.text : '')
   if (!name) return ''
-  const owner = field(node,'receiver')?.descendantsOfType('type_identifier')[0]?.text
-  const parts = owner ? [owner,name] : [name]
+  const owner = field(node, 'receiver')?.descendantsOfType('type_identifier')[0]?.text
+  const parts = owner ? [owner, name] : [name]
   for (let p = node.parent; p; p = p.parent) {
-    if (/^(class_definition|class_declaration|class_specifier|struct_specifier|struct_declaration|impl_item|class|module|interface_declaration|function_definition)$/.test(p.type)) {
+    if (
+      /^(class_definition|class_declaration|class_specifier|struct_specifier|struct_declaration|impl_item|class|module|interface_declaration|function_definition)$/.test(
+        p.type,
+      )
+    ) {
       const parent = field(p, p.type === 'impl_item' ? 'type' : 'name')
       if (parent) parts.unshift(parent.text)
     }
@@ -82,28 +90,32 @@ function treeAdapter(grammar, types) {
     let tree
     try {
       tree = parser.parse(text)
-      const functions = new Map(), imports = new Set()
+      const functions = new Map(),
+        imports = new Set()
       for (const node of tree.rootNode.descendantsOfType(types)) {
         const name = symbol(node)
         if (name) functions.set(name, (functions.get(name) ?? '') + node.text)
       }
       if (grammar === 'go') {
         for (const node of tree.rootNode.descendantsOfType('import_spec')) {
-          const ref = field(node,'path')?.text
-          if (ref) imports.add(ref.slice(1,-1))
+          const ref = field(node, 'path')?.text
+          if (ref) imports.add(ref.slice(1, -1))
         }
       }
       if (grammar === 'python') {
-        for (const node of tree.rootNode.descendantsOfType(['import_statement','import_from_statement'])) {
-          const base = field(node,'module_name')?.text ?? ''
+        for (const node of tree.rootNode.descendantsOfType([
+          'import_statement',
+          'import_from_statement',
+        ])) {
+          const base = field(node, 'module_name')?.text ?? ''
           if (base) imports.add(base)
           for (const item of node.childrenForFieldName('name')) {
-            const part = (field(item,'name') ?? item).text
+            const part = (field(item, 'name') ?? item).text
             imports.add(base + (base && !base.endsWith('.') ? '.' : '') + part)
           }
         }
       }
-      return { functions, imports, invalid:tree.rootNode.hasError }
+      return { functions, imports, invalid: tree.rootNode.hasError }
     } finally {
       tree?.delete()
       parser.delete()
@@ -113,23 +125,32 @@ function treeAdapter(grammar, types) {
 
 // 为新语言增加一个描述项即可。graph 省略时提供函数比较，不对依赖或测试覆盖作猜测。
 const builtins = [
-  ['JavaScript','js jsx mjs cjs',parseScript,'script'],
-  ['TypeScript','ts tsx mts cts',parseScript,'script'],
-  ['Go','go',treeAdapter('go',['function_declaration','method_declaration']),'go'],
-  ['Python','py pyw pyi',treeAdapter('python','function_definition'),'python'],
-  ['Java','java',treeAdapter('java',['method_declaration','constructor_declaration'])],
-  ['Rust','rs',treeAdapter('rust','function_item')],
-  ['C','c h',treeAdapter('c','function_definition')],
-  ['C++','cpp cxx cc hpp hxx hh',treeAdapter('cpp','function_definition')],
-  ['C#','cs',treeAdapter('c_sharp',['method_declaration','constructor_declaration','local_function_statement'])],
-  ['Ruby','rb',treeAdapter('ruby',['method','singleton_method'])],
-].map(([name,extensions,parse,graph]) => ({name,extensions:extensions.split(' '),parse,graph}))
+  ['JavaScript', 'js jsx mjs cjs', parseScript, 'script'],
+  ['TypeScript', 'ts tsx mts cts', parseScript, 'script'],
+  ['Go', 'go', treeAdapter('go', ['function_declaration', 'method_declaration']), 'go'],
+  ['Python', 'py pyw pyi', treeAdapter('python', 'function_definition'), 'python'],
+  ['Java', 'java', treeAdapter('java', ['method_declaration', 'constructor_declaration'])],
+  ['Rust', 'rs', treeAdapter('rust', 'function_item')],
+  ['C', 'c h', treeAdapter('c', 'function_definition')],
+  ['C++', 'cpp cxx cc hpp hxx hh', treeAdapter('cpp', 'function_definition')],
+  [
+    'C#',
+    'cs',
+    treeAdapter('c_sharp', [
+      'method_declaration',
+      'constructor_declaration',
+      'local_function_statement',
+    ]),
+  ],
+  ['Ruby', 'rb', treeAdapter('ruby', ['method', 'singleton_method'])],
+].map(([name, extensions, parse, graph]) => ({ name, extensions: extensions.split(' '), parse, graph }))
 
 // 注册表仅在单次报告内有效。额外适配器来自调用方代码，DSH 不从目标仓库加载脚本。
 export function languageRegistry(extra = []) {
   const byExtension = new Map()
   for (const adapter of [...builtins, ...extra]) {
-    if (!adapter.name || typeof adapter.parse !== 'function') throw new TypeError('语言适配器缺少名称或解析函数。')
+    if (!adapter.name || typeof adapter.parse !== 'function')
+      throw new TypeError('语言适配器缺少名称或解析函数。')
     for (const ext of adapter.extensions) {
       const key = '.' + ext.toLowerCase()
       if (byExtension.has(key)) throw new TypeError('扩展名重复注册：' + key)

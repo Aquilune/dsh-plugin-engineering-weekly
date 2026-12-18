@@ -32,7 +32,10 @@
     "demo": "node scripts/demo.js",
     "demo:history": "node scripts/history-demo.js",
     "demo:mixed": "node scripts/mixed-demo.js",
-    "pack:release": "node scripts/pack.js"
+    "pack:release": "node scripts/pack.js",
+    "format": "prettier --write src scripts test eslint.config.js",
+    "format:check": "prettier --check src scripts test eslint.config.js",
+    "lint": "eslint src scripts test eslint.config.js"
   },
   "engines": {
     "node": ">=24.9.0",
@@ -61,7 +64,13 @@
     "@deepseek-ai/dsh-llm": "0.2.2-rc.5",
     "@deepseek-ai/dsh-system-prompt": "0.2.2-rc.5",
     "@deepseek-ai/dsh-tool-executor-native": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-tools": "0.2.2-rc.5"
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.5",
+    "@eslint/js": "10.0.1",
+    "@types/commonmark": "0.27.10",
+    "@types/node": "24.19.5",
+    "eslint": "10.17.0",
+    "prettier": "3.6.2",
+    "typescript-eslint": "8.76.0"
   },
   "dsh": {
     "bundle": {

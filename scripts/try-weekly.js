@@ -13,7 +13,14 @@ if (!location || !start || !end) {
   process.exitCode = 1
 } else {
   // 仓库路径相对当前终端解析。preview 会读取已有历史，但不写入新快照。
-  const report = await collectWeeklyProgress({ repository:path.resolve(location), start, end, previousReport, notesFile, memoryMode:'preview' })
+  const report = await collectWeeklyProgress({
+    repository: path.resolve(location),
+    start,
+    end,
+    previousReport,
+    notesFile,
+    memoryMode: 'preview',
+  })
   // 在这里打断点可以先看结构化 report，再看同一份数据如何变成 Markdown。
   const markdown = renderWeeklyMarkdown(report)
   console.log(markdown)
